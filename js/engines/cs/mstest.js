@@ -348,7 +348,7 @@ CS.mstest = function (files, opts = {}) {
       for (const m of tests) {
         if (m.access !== 'public' || m.isStatic || (m.ret && m.ret.n !== 'void' && m.ret.n !== 'Task')) { warn.push(`UTA007: Method ${m.name} defined in class ${full} does not have correct signature. Test method marked with the [TestMethod] attribute must be non-static, public, return-type as void and should not take any parameter.`); continue; }
         const rows = getAttrs(m, 'DataRow');
-        if (!rows.length && m.params.length) { warn.push(`UTA007: Method ${m.name} defined in class ${full} does not have correct signature. Test method marked with the [TestMethod] attribute must be non-static, public, return-type as void and should not take any parameter.`); continue; }
+        if (!rows.length && !hasAttr(m, 'DynamicData') && m.params.length) { warn.push(`UTA007: Method ${m.name} defined in class ${full} does not have correct signature. Test method marked with the [TestMethod] attribute must be non-static, public, return-type as void and should not take any parameter.`); continue; }
         runTests.push({ m, rows });
       }
       if (!runTests.length) continue;
@@ -358,14 +358,27 @@ CS.mstest = function (files, opts = {}) {
       catch (e) { if (e instanceof CsThrow) classErr = e; else throw e; }
       for (const { m, rows } of runTests) {
         const ignored = hasAttr(m, 'Ignore');
-        const variants = rows.length ? rows : [null];
+        let variants = rows.length ? rows.slice() : [];
+        // [DynamicData(nameof(Dane))] – statyczna właściwość lub metoda zwracająca IEnumerable<object[]>
+        const dyn = getAttrs(m, 'DynamicData')[0];
+        if (dyn) {
+          const fr = sfr(C); const src = it.ev(dyn.args[0], fr);
+          let data;
+          try {
+            const meth = (C.methods.get(src) || []).find(x => x.isStatic && !x.params.length);
+            data = meth ? it.invoke(meth, null, [], meth) : it.getStaticMember(C.name, src, dyn, fr);
+            for (const r of it.list(data, dyn)) variants.push({ vals: r instanceof Arr ? r.a.slice() : [r], named: {} });
+          } catch (e) { if (!(e instanceof CsThrow)) throw e; variants.push({ vals: [], named: {}, err: e }); }
+        }
+        if (!variants.length) variants = [null];
         for (const row of variants) {
           let args = [], dname = m.name, badRow = null;
           if (row) {
             const fr = sfr(C);
-            try { args = row.args.map(e => it.ev(e, fr)); } catch (e) { if (e instanceof CsError) throw e; badRow = e; }
+            if (row.vals) { args = row.vals; if (row.err) badRow = row.err; }
+            else try { args = row.args.map(e => it.ev(e, fr)); } catch (e) { if (e instanceof CsError) throw e; badRow = e; }
             // params object[] / string[] w DataRow(…) – jeden argument-tablica
-            if (row.args.length === 1 && args[0] instanceof Arr && m.params.length > 1) args = args[0].a.slice();
+            if (row.args && row.args.length === 1 && args[0] instanceof Arr && m.params.length > 1) args = args[0].a.slice();
             const shown = row.named.DisplayName ? it.ev(row.named.DisplayName, fr) : null;
             dname = shown || `${m.name} (${args.map(v => (typeof v === 'string' ? `"${v}"` : v === null ? 'null' : fmtV(it, v))).join(',')})`;
           }
