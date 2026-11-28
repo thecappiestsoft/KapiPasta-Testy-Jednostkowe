@@ -8,8 +8,8 @@ const ALIAS = { Int32: 'int', Int64: 'long', Int16: 'short', Byte: 'byte', SByte
 CS.ALIAS = ALIAS;
 const ASSIGN_OPS = new Set(['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=', '??=']);
 
-function makeParser(T) {
-  let i = 0;
+function makeParser(T, PO) {
+  let i = 0; const JAVA = !!(PO && PO.java);
   const pk = (k = 0) => T[Math.min(i + k, T.length - 1)];
   const nx = () => T[i++];
   const is = (v, k = 0) => { const t = pk(k); return (t.t === 'op' || t.t === 'kw') && t.v === v; };
@@ -160,7 +160,7 @@ function makeParser(T) {
     const nested = typeDecl(true);
     if (nested) { D.members.push({ k: 'Nested', decl: nested }); return; }
     while (is('[')) { let d = 0; do { if (is('[')) d++; if (is(']')) d--; i++; } while (d > 0); }
-    const t0 = pk(); const m = mods(); const acc = access(m, D.kind === 'interface' ? 'public' : 'private');
+    const t0 = pk(); const m = mods(); const acc = access(m, D.kind === 'interface' ? 'public' : (JAVA ? 'internal' : 'private'));
     const base = { mods: m, access: acc, isStatic: m.has('static') || m.has('const'), line: t0.line, col: t0.col, file: t0.file };
     // destructor
     if (is('~')) { i++; ident(); eat('('); eat(')'); const body = block(); D.members.push(Object.assign({ k: 'Dtor', body }, base)); return; }
@@ -556,6 +556,9 @@ function makeParser(T) {
         const init = arrayInit(); return node('NewArr', t, { el: extra.length ? wrapRanks(ty, extra) : ty, sizes: [], rank: r, init });
       }
       i++; const sizes = [expr()]; while (opt(',')) sizes.push(expr()); eat(']');
+      // Java: new int[2][3] – tablica tablic z podanymi rozmiarami
+      const jsizes = []; if (JAVA) while (is('[') && !is(']', 1)) { i++; jsizes.push(expr()); eat(']'); }
+      if (jsizes.length) { const extra = jsizes.map(() => 1); while (is('[')) { i++; eat(']'); extra.push(1); } return node('NewArr', t, { el: wrapRanks(ty, extra), sizes, rank: 1, init: null, jsizes }); }
       const extra = []; while (is('[')) { i++; let rr = 1; while (opt(',')) rr++; eat(']'); extra.push(rr); }
       const init = is('{') ? arrayInit() : null;
       return node('NewArr', t, { el: extra.length ? wrapRanks(ty, extra) : ty, sizes, rank: sizes.length, init });
@@ -576,6 +579,11 @@ function parse(src, file) {
   if (file) for (const t of T) t.file = file;
   return makeParser(T).unit();
 }
+// parsowanie gotowych tokenów (np. po tłumaczeniu z Javy)
+parse.tokens = function (T, file, opts) {
+  if (file) for (const t of T) if (!t.file) t.file = file;
+  return makeParser(T, opts).unit();
+};
 parse.expr = function (code, lineOff, colOff) { return makeParser(CS.lex(code, lineOff, colOff)).exprOnly(); };
 CS.parse = parse;
 })(typeof window !== 'undefined' ? window : globalThis);

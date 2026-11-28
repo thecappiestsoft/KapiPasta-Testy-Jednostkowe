@@ -169,8 +169,9 @@ class Interp {
     this.files = Object.assign(Object.create(null), opts.files || {});
     this.classes = new Map(); this.enums = new Map(); this.delegates = new Set(); this.statics = U.statics || [];
     this.host = opts.host || null;
-    this.line = 0;
+    this.line = 0; this.java = !!opts.java;
     CS.installBuiltins && CS.installBuiltins(this);
+    if (this.java && this.jinstall) this.jinstall();
     this.buildTypes();
   }
   err(code, msg, nd) { throw new CsError(code, msg, nd ? nd.line : this.line, nd ? nd.col : 0, (nd && nd.file) || this.file); }
@@ -239,6 +240,16 @@ class Interp {
     for (const C of all) { let b = C.base; while (b) { if (b.hostBase) { C.hostBase = true; C.hostKind = b.name; break; } b = b.base; } }
     // cycle check
     for (const C of all) { let b = C.base, k = 0; while (b) { if (b === C || k++ > 50) this.err('CS0146', `Circular base type dependency involving '${C.name}'`, C.decl); b = b.base; } }
+    // Java: każda metoda instancji (poza private) jest wirtualna, a ta sama sygnatura w podklasie ją nadpisuje (bez słowa override)
+    if (this.java) for (const C of all) {
+      if (C.isIface) continue;
+      for (const [, list] of C.methods) for (const m of list) {
+        if (m.isStatic || m.access === 'private') continue;
+        let b = C.base, hit = false; while (b && !b.native) { const l = b.methods.get(m.name); if (l && l.some(x => !x.isStatic && x.access !== 'private' && sig(x) === sig(m))) { hit = true; break; } b = b.base; }
+        if (hit) m.mods.add('override'); else if (!m.abstract) m.mods.add('virtual');
+        m.virt = true;
+      }
+    }
     // override / abstract / interface checks
     for (const C of all) {
       if (C.isIface) continue;
@@ -482,7 +493,9 @@ class Interp {
       return;
     }
     let main = null;
-    for (const [, C] of this.classes) { const l = C.methods.get('Main'); if (l) { const m = l.find(x => x.isStatic); if (m) { main = m; break; } else if (!main) main = l[0]; } }
+    const MAIN = this.java ? 'main' : 'Main';
+    for (const [, C] of this.classes) { const l = C.methods.get(MAIN); if (l) { const m = l.find(x => x.isStatic); if (m) { main = m; break; } else if (!main) main = l[0]; } }
+    if (!main && this.java) this.err('JAVA', 'no main method found: public static void main(String[] args)', { line: 1, col: 1 });
     if (!main) this.err('CS5001', 'Program does not contain a static \'Main\' method suitable for an entry point', { line: 1, col: 1 });
     if (!main.isStatic) this.err('CS5001', 'Program does not contain a static \'Main\' method suitable for an entry point', main);
     this.ensureStatic(main.cls);
@@ -612,6 +625,8 @@ class Interp {
         try {
           this.hoist(sec.body, fr, fr.sc);
           for (const st of sec.body) { const c = this.exec(st, fr); if (c === BRK) return; if (c) return c; }
+          // Java: brak break -> wykonanie przechodzi do następnej sekcji (fall-through)
+          if (this.java) for (let q = target + 1; q < s.sections.length; q++) { this.hoist(s.sections[q].body, fr, fr.sc); for (const st of s.sections[q].body) { const c = this.exec(st, fr); if (c === BRK) return; if (c) return c; } }
         } finally { fr.sc = prev; }
         return;
       }
@@ -712,6 +727,8 @@ class Interp {
 
   /* ===== patterns ===== */
   match(v, p, fr, decl) {
+    // Java: case CZERWONY: – stała wyliczenia bez nazwy typu
+    if (this.java && v instanceof EnumVal && (p.k === 'PatTypeOrConst' || p.k === 'PatConst') && p.e && p.e.k === 'Name' && v.e.byName.has(p.e.n)) return v.e.byName.get(p.e.n) === v.v;
     switch (p.k) {
       case 'PatAny': return true;
       case 'PatVar': fr.sc.v.set(p.name, { t: this.typeDesc(v), v }); return true;
@@ -1282,6 +1299,11 @@ class Interp {
       return new Arr(el, vals.map(v => this.conv(v, el, false, e)));
     }
     this.resolveType(el, e);
+    if (e.jsizes) {
+      const dims = [e.sizes[0]].concat(e.jsizes).map(s => { const v = this.ev(s, fr); const n = num(v); if (n < 0) this.throwEx('OverflowException', 'Arithmetic operation resulted in an overflow.', s); return n; });
+      const build = (t, k) => { const a = []; for (let q = 0; q < dims[k]; q++) a.push(k + 1 < dims.length ? build(t.el, k + 1) : this.defaultOf(t.el)); return new Arr(t.el, a); };
+      return build({ el }, 0);
+    }
     if (e.sizes.length) {
       const dims = e.sizes.map(s => { const v = this.ev(s, fr); if (!(v instanceof N) || !INTS.has(v.t)) this.err('CS0029', `Cannot implicitly convert type '${this.typeOf(v)}' to 'int'`, s); const n = num(v); if (n < 0) this.throwEx('OverflowException', 'Arithmetic operation resulted in an overflow.', s); return n; });
       const total = dims.reduce((a, b) => a * b, 1);
@@ -1316,12 +1338,12 @@ class Interp {
     if (o instanceof Arr) {
       if (ix.length !== o.dims.length) this.err('CS0022', `Wrong number of indices inside []; expected ${o.dims.length}`, nd);
       let off = 0;
-      for (let d = 0; d < ix.length; d++) { let k = this.idxNum(ix[d], nd); if (k && k.fromEnd !== undefined) k = o.dims[d] - k.fromEnd; if (k < 0 || k >= o.dims[d]) this.throwEx('IndexOutOfRangeException', 'Index was outside the bounds of the array.', nd); off = off * o.dims[d] + k; }
+      for (let d = 0; d < ix.length; d++) { let k = this.idxNum(ix[d], nd); if (k && k.fromEnd !== undefined) k = o.dims[d] - k.fromEnd; if (k < 0 || k >= o.dims[d]) this.throwEx('IndexOutOfRangeException', 'Index was outside the bounds of the array.', nd, { index: k, length: o.dims[d] }); off = off * o.dims[d] + k; }
       return new Ref(() => o.a[off], v => { o.a[off] = this.cloneV(this.conv(v, o.el, false, nd)); }, o.el);
     }
     if (typeof o === 'string') {
       let k = this.idxNum(ix[0], nd); if (k && k.fromEnd !== undefined) k = o.length - k.fromEnd;
-      return new Ref(() => { if (k < 0 || k >= o.length) this.throwEx('IndexOutOfRangeException', 'Index was outside the bounds of the array.', nd); return mk('char', o.charCodeAt(k)); }, () => this.err('CS0200', 'Property or indexer \'string.this[int]\' cannot be assigned to -- it is read only', nd), { n: 'char' });
+      return new Ref(() => { if (k < 0 || k >= o.length) this.throwEx('IndexOutOfRangeException', 'Index was outside the bounds of the array.', nd, { index: k, length: o.length, str: true }); return mk('char', o.charCodeAt(k)); }, () => this.err('CS0200', 'Property or indexer \'string.this[int]\' cannot be assigned to -- it is read only', nd), { n: 'char' });
     }
     if (o instanceof Coll) return this.collIndexRef(o, ix, nd);
     if (o && o.__host && o.__index) return o.__index(ix);
