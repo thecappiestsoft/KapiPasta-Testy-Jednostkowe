@@ -1,0 +1,184 @@
+# KapiPasta - Testy jednostkowe 🧪🦫
+
+Aplikacja do nauki **testów jednostkowych** z grywalizacją i kapibarą Kapi – pod egzamin zawodowy **INF.04**. Kurs dotyczy testowania **aplikacji konsolowych**. Na stronie głównej wybierasz język (osobny kurs i osobny postęp dla każdego):
+
+| kurs | biblioteki testowe | wygląd IDE | stan |
+|---|---|---|---|
+| **Python** | `unittest` + `pytest` (prawdziwe, przez Pyodide) | PyCharm | ✅ 15 działów, 45 lekcji, 600 zadań |
+| **C#** | MSTest | Visual Studio | 🚧 w przygotowaniu |
+| **Java** | JUnit 5 | IntelliJ IDEA | 🚧 w przygotowaniu |
+| **C++** | do wyboru: Microsoft CppUnitTest albo GoogleTest | Visual Studio | 🚧 w przygotowaniu |
+
+Siostrzane aplikacje: **KapiPasta - Python**, **KapiPasta - C#**, **KapiPasta - Django**, **KapiPasta - React** (ta sama kapibara, ten sam system XP, odznak, ocen i panelu nauczyciela).
+
+To statyczna strona: bez serwera, bez bazy i bez kroku budowania w przeglądarce. Wystarczy GitHub Pages.
+
+© 2026 CappySoft.pl
+
+---
+
+## Co jest w środku
+
+- **Etapy nauki:** 🌱 Odkrywca, 🚀 Praktyk, 🏆 Mistrz – uczeń widzi zadania do wybranego poziomu.
+- **40 zadań w każdym dziale:** 15 podstawowych + 15 średnich + 10 zaawansowanych (pilnuje tego `tools/build.js`). Z odsetka zrobionych zadań wychodzi **ocena działu 1–6**.
+- **Klimaty grywalizacji:** 🚒 Strażak, 📷 Fotograf, 🧑‍🏫 Nauczyciel – nazwy działów, poziomów, strój Kapi, dekoracje.
+- **Wygląd IDE zależny od języka:** Visual Studio (C#, C++), PyCharm (Python), IntelliJ IDEA (Java); jasny/ciemny motyw (przełącznik z samymi ikonami), PL | EN.
+- **Okno wyników testów jak w IDE:** w PyCharm/IntelliJ okno *Run* z drzewkiem testów („Tests passed: 4 of 5”), w Visual Studio *Eksplorator testów* – zielone ✔ i czerwone ✘ przebiegi, komunikaty asercji, plik i linia.
+- **Typy zadań:**
+  - quiz – pytanie, „co wypisze program”, **„co pokaże okno wyników testów”** (ile zielonych/czerwonych), **„które testy będą czerwone”**, **„ile testów znajdzie framework”** – poprawna odpowiedź jest sprawdzana przy budowaniu przez uruchomienie testów,
+  - uzupełnianie luk w testach (asercje, importy, `setUp`, dekoratory…) – po uzupełnieniu testy muszą być zielone,
+  - znajdź błąd (kliknięcie linii) – błąd w teście albo w kodzie; uczeń widzi wynik uruchomienia testów,
+  - **napisz testy** – testy ucznia są sprawdzane **mutacyjnie**: muszą przejść na poprawnym kodzie i wykryć **każdą** podstawioną błędną wersję (mutanta), np. `>=` zamienione na `>`,
+  - **napisz kod pod gotowe testy** – testy jako specyfikacja.
+- **Przykłady:** każdy z animowaną sceną z Kapi (tablica testów, AAA, oś wartości brzegowych) i przyciskiem ▶ Uruchom testy.
+- **Plac zabaw:** własny moduł + własne testy, `unittest` albo `pytest`, uruchamianie testów i programu (z danymi dla `input()`).
+- **Postęp i nauczyciel:** zakodowany plik postępu (osobny dla każdego kursu), panel nauczyciela z PIN-em, tabelą klasy, oceną działów, eksportem CSV, weryfikacją rozwiązań i odblokowywaniem działów.
+
+### Działy (wspólne dla wszystkich kursów)
+
+| # | dział | lekcje (Python) |
+|---|---|---|
+| 1 | Konfiguracja projektu testowego | projekt i plik testów, import testowanego kodu (`if __name__ == "__main__"`), uruchamianie i czytanie wyników |
+| 2 | Wzorzec AAA | Arrange–Act–Assert, `setUp`/`tearDown`, jeden test – jedno zachowanie |
+| 3 | Asercje równości i logiczne | `assertEqual`/`NotEqual`, `assertTrue`/`False`/`IsNone`/`In`, ułamki i `pytest` |
+| 4 | Algorytmy matematyczne | NWD/NWW, liczby pierwsze, doskonałe i sito, silnia i Fibonacci |
+| 5 | Sortowanie i wyszukiwanie | bąbelkowe i przez wybieranie, quicksort i testy właściwości, wyszukiwanie z wartownikiem i binarne |
+| 6 | Walidacja danych | PESEL (suma kontrolna), siła hasła, format e-mail |
+| 7 | Wartości brzegowe | klasy równoważności, wiele przedziałów, progi kwotowe 99.99/100.00/100.01 |
+| 8 | Kolekcje i listy obiektów | zawartość list, dodawanie/usuwanie, `assertCountEqual`/`SetEqual`/`DictEqual` |
+| 9 | Stan obiektów (OOP) | konstruktor, `wplac_srodki`/`zwieksz_licznik`, `zmien_haslo` i blokada konta |
+| 10 | Ciągi znaków | szyfr Cezara, samogłoski i duplikaty, odwracanie i palindromy |
+| 11 | Wyjątki i błędne dane | `assertRaises`, komunikat i stan po wyjątku, `pytest.raises` i `None` |
+| 12 | Daty i czas | wiek z daty urodzenia (data „dziś” jako parametr), lata przestępne, dni robocze |
+| 13 | Losowość | zakres i liczba wyników (kość, lotto), ziarno i wstrzykiwanie generatora, `unittest.mock.patch` |
+| 14 | Testy parametryzowane | `subTest`, `@pytest.mark.parametrize` (odpowiedniki `[DataRow]` i `@ParameterizedTest`), projekt tabeli przypadków |
+| 15 | Nazewnictwo i dokumentacja | `metoda_scenariusz_wynik`, zielone i czerwone przebiegi – zrzuty ekranu, zadanie egzaminacyjne od A do Z |
+
+## Struktura projektu
+
+```
+index.html                  ← strona startowa (GitHub Pages serwuje ją z katalogu głównego)
+.nojekyll                   ← wyłącza Jekylla na GitHub Pages
+icon.svg                    ← ikona
+css/styles.css              ← wygląd IDE (Visual Studio / PyCharm / IntelliJ × jasny / ciemny), klimaty, okno testów, sceny
+js/
+  app.js                    ← aplikacja: kursy, widoki, zadania, okno wyników testów, plac zabaw, postęp, oceny, odblokowania
+  check.js                  ← sprawdzanie zadań (w tym mutacyjne) – TEN SAM plik używa tools/build.js
+  engine.js                 ← silniki języków w przeglądarce (Python: Pyodide w Web Workerze; tryb ?kt=local)
+  teacher.js                ← panel nauczyciela (osobna tabela dla każdego kursu)
+  i18n.js                   ← teksty interfejsu PL/EN, klimaty (WORDS), odznaki (BADGES)
+  scenes.js                 ← kapibara Kapi i animowane sceny przykładów
+  seal.js                   ← plombowanie odpowiedzi (skróty + zaciemnienie)
+  data/course.js            ← WYGENEROWANE kursy (nie edytuj ręcznie)
+  data/engines.js           ← WYGENEROWANE pliki silników (python/kapitest.py dla Pyodide)
+python/kapitest.py          ← uruchamianie programów i testów (unittest / pytest) – w przeglądarce i w buildzie
+content/
+  _common.js                ← wspólne funkcje treści (QZ, OUT, RES, WHICH, NUM, FILL, BUG, TESTS, IMPL, EX, PRE, TABLE, EXAM, TIP)
+  py/00_helpers.js          ← pomocnicze funkcje kursu Python (UT – plik unittest, PT – plik pytest)
+  py/01_konfiguracja.js … 15_dokumentacja.js
+tools/
+  build.js                  ← sprawdza CAŁY kurs (PL i EN) prawdziwymi testami i zapisuje js/data/*.js
+  pyserver.py               ← silnik Pythona dla build.js (protokół JSON-lines)
+  devserver.py              ← serwer deweloperski: pliki + /kt/<funkcja> (tryb ?kt=local bez Pyodide)
+  bundle.js                 ← wersja jednoplikowa: dist/kapipasta-testy.html
+.github/workflows/verify.yml← CI: sprawdzenie kursu i aktualności js/data przy każdym pushu
+```
+
+## Uruchomienie lokalne
+
+```bash
+python3 -m http.server 8000      # → http://localhost:8000
+```
+
+Przy pierwszym uruchomieniu testów przeglądarka pobiera Pyodide 0.26.4 z CDN jsDelivr (ok. 10 MB, potem z pamięci podręcznej), a `pytest` – dopiero przy pierwszym zadaniu, które go używa. Bez internetu można uruchomić tryb deweloperski, w którym testy wykonuje lokalny python3:
+
+```bash
+python3 tools/devserver.py 8765  # → http://localhost:8765/?kt=local
+```
+
+## Publikacja na GitHub Pages
+
+1. *Settings → Pages → Deploy from a branch → `main` / `(root)`*.
+2. Po minucie strona jest pod `https://<użytkownik>.github.io/KapiPasta-Testy-Jednostkowe/`.
+
+## Edycja treści (lekcje i zadania)
+
+Treść kursu jest w `content/<kurs>/NN_*.js`. Po każdej zmianie (wymaga Node 22, python3 i `pip install pytest`):
+
+```bash
+node tools/build.js                    # sprawdza wszystko i zapisuje js/data/course.js oraz engines.js
+node tools/build.js --only=py:asercje  # szybciej: tylko wybrany dział (bez zapisu)
+node tools/build.js --pl               # tylko wersja polska
+node tools/build.js --check            # tylko sprawdzenie + czy pliki w js/data są aktualne (tego używa CI)
+```
+
+**Przed każdym commitem uruchom pełny `node tools/build.js`** – CI sprawdza, czy `js/data/course.js` jest aktualny. Wynik jest powtarzalny (czasy testów są zerowane, losowość w zadaniach dobrana tak, by statusy były pewne). CI używa Pythona 3.13 i `pytest==9.1.1` – te same wersje co przy budowaniu, bo komunikaty błędów trafiają do danych kursu.
+
+Build **uruchamia każdy przykład i każde zadanie** w obu językach i sprawdza m.in.:
+- że poprawna odpowiedź quizu „wynik testów / które czerwone / ile testów / co wypisze” naprawdę wychodzi (i żadna inna opcja),
+- że po uzupełnieniu luk (także każdą alternatywną odpowiedzią) testy są zielone,
+- że błąd w zadaniu „znajdź błąd” występuje w podanym pliku i linii (albo – przy `noerr` – że testy są czerwone), a poprawka go usuwa,
+- że rozwiązanie wzorcowe zadania „napisz testy” przechodzi na dobrym kodzie i **zabija każdego mutanta**, a kod startowy – nie przechodzi,
+- że każdy dział ma dokładnie **15 / 15 / 10** zadań na poziomach 1 / 2 / 3.
+
+### Pomocnicze funkcje (content/_common.js)
+
+Teksty: `T('polski', 'English')` albo krótko `'«polski|English»'`. Kod w `` c`...` `` (String.raw). Pierwsza opcja quizu jest poprawna (w aplikacji opcje są mieszane). `files` to `{ 'nazwa.py': kod, … }`.
+
+| funkcja | zadanie |
+|---|---|
+| `QZ(l, pytanie, opcje, why, { files })` | zwykły quiz (pliki tylko do pokazania) |
+| `OUT(l, pliki, opcje, why, { main, stdin })` | „co wypisze program” |
+| `RES(l, pliki, [[zal, niezal], …], why)` | „co pokaże okno wyników testów” |
+| `WHICH(l, pliki, ['test_a, test_b', '—', …], why)` | „które testy będą czerwone” (nazwy alfabetycznie, `—` = żaden) |
+| `NUM(l, pliki, [n, …], why)` | „ile testów znajdzie framework” |
+| `FILL(l, polecenie, pliki, ans, why, { expect, main })` | luki `___` w jednym pliku; po wpisaniu testy mają być zielone |
+| `BUG(l, pliki, linia \| 'tekst z linii', poprawka, why, { file, noerr, cause, stillGreen, fixcheck })` | znajdź błąd |
+| `TESTS(l, polecenie, pliki, plikUcznia, start, sol, [[opis, 'tekst', 'zamiana'], …], podpowiedź, { min, need })` | napisz testy (mutanty = zamiany w testowanym kodzie) |
+| `IMPL(l, polecenie, pliki_z_testami, plikUcznia, start, sol, podpowiedź)` | napisz kod pod gotowe testy |
+| `EX(pliki, podpis, { main, green: false, scene })` | przykład w teorii |
+| `UT(importy, Klasa, [[nazwa, ciało], …], { setup, teardown, main })` | (Python) plik testów unittest |
+| `PT(importy, [[nazwa, ciało, dekorator, parametry], …])` | (Python) plik testów pytest; zadanie z pytest: `PYT` (`{ fw: 'pytest' }`) |
+
+- **Nie zmieniaj kolejności opublikowanych zadań** – identyfikator zadania to `kurs:lekcja-indeks`, a postęp uczniów jest do niego przypięty. Nowe zadania dopisuj na końcu lekcji (pilnując 15/15/10 w dziale).
+- **Bez pytań o same kody błędów** – kody i komunikaty pojawiają się tylko w zadaniach „znajdź błąd” i w oknie wyników.
+
+### Nowy kurs (C#, Java, C++)
+
+1. Silnik języka w `js/engines/<kurs>.js`, rejestrowany jako `window.ENG.<kurs> = { state, onState, label, tests(files, fw), script(files, main, stdin) }` – wyniki w tym samym formacie co `python/kapitest.py`.
+2. Ten sam silnik dla `tools/build.js` (wpis w `ENGINES`).
+3. Treść w `content/<kurs>/` (pomocnicze funkcje plików testów jak `UT`/`PT` w `00_helpers.js`). Kurs pojawia się w aplikacji, gdy ma treść.
+
+## Postęp ucznia i panel nauczyciela
+
+- Postęp zapisuje się w `localStorage` (klucz `kapitest-v1`, panel nauczyciela `kapitest-teacher-v1`) – **osobno dla każdego kursu**.
+- **Mój postęp** eksportuje zakodowany plik `.txt` w formacie `KAPITEST1.<z|p>.<suma>.<dane>` (JSON → deflate → XOR → base64url + suma kontrolna) z polem `course`. Zawiera kod rozwiązań zadań programistycznych (dowód dla nauczyciela).
+- **Czas na zadaniu (⏱) i wyjścia z aplikacji (👀)** są liczone dla każdego zadania (czas tylko wtedy, gdy zadanie jest na ekranie, a karta widoczna; odcinek maks. 10 min) – widoczne w profilu, w panelu nauczyciela i w CSV.
+- **Oceny:** półgwiazdki = oceny 1–6 z odsetka zrobionych zadań: ½★ = 1 (poniżej 30%), ★ = 2 (od 30%), ★½ = 3 (od 50%), ★★ = 4 (od 75%), ★★½ = 5 (od 90%), ★★★ = 6 (100%) – `GRADE_MIN` w `js/app.js`. **Kapibara w birecie** 🎓 = wszystkie zadania lekcji/działu za pierwszym razem.
+- **Odblokowanie działów i progi ocen – w panelu nauczyciela:** kod `KAPI-<litera kursu><maska>[-G<progi>]-<suma>` (P – Python, S – C#, J – Java, C – C++) albo link `…#unlock-kapi-…`. Uczeń wpisuje kod w Ustawieniach albo otwiera link; nowy kod zastępuje poprzedni.
+- **Panel nauczyciela:** przełącznik kursu, import wielu plików/kodów (z różnych kursów), tabela klasy z ocenami działów, szczegóły ucznia, efekty kształcenia, najtrudniejsze zadania, eksport CSV, **„Sprawdź rozwiązania”** (ponowne uruchomienie testów i mutantów na kodzie ucznia) i kolumna 🛡️ **wiarygodność postępu**.
+- PIN nauczyciela: min. 6 cyfr, PBKDF2-SHA256 (250 000 iteracji, losowa sól), blokada po 5 błędnych próbach.
+- ⚠️ Nie zmieniaj `SALT` ani formatu `payload()` w `js/app.js` – stare pliki uczniów przestaną się wczytywać.
+
+## Bezpieczeństwo – co chroni, a czego nie
+
+Aplikacja to statyczna strona – wszystko, co sprawdza odpowiedzi, działa na urządzeniu ucznia, więc **zdeterminowany uczeń zawsze może to obejść**. Zabezpieczenia podnoszą koszt oszukiwania i pozwalają nauczycielowi wyłapać fałszerstwa:
+
+| zagrożenie | co jest zrobione | co zostaje |
+|---|---|---|
+| podgląd odpowiedzi w kodzie strony | pola `a`, `ans`, `line`, `sol`, `fix`, `why`, `expect` są usuwane przy budowaniu; odpowiedzi sprawdzane przez skróty (`ah`, `ansh`, `lh`), teksty po odpowiedzi są zaplombowane (`x`, `js/seal.js`); opcje quizów wymieszane | klucz plomby jest w stronie – to zaciemnienie, nie szyfrowanie; mutanty zadań „napisz testy” są jawne (muszą działać w przeglądarce) |
+| sfałszowany plik postępu | górna granica XP, wykrywanie nieznanych zadań i braku rozwiązań, „Sprawdź rozwiązania” uruchamia testy i mutanty na kodzie ucznia | quizy, luki i „znajdź błąd” nie mają dowodu |
+| odgadnięcie PIN-u | PBKDF2 + blokada po 5 próbach | PIN chroni tylko widok na tym komputerze |
+| kod odblokowania | suma kontrolna | kod nie jest tajny – działa jak hasło przekazywane klasie |
+
+Pełna ochrona wymaga serwera (sprawdzanie przez API, podpisany postęp, konta) – to osobny etap.
+
+## Jeden plik
+
+```bash
+node tools/build.js && node tools/bundle.js   # → dist/kapipasta-testy.html
+```
+
+## Licencja
+
+MIT – zobacz [LICENSE](LICENSE). © 2026 CappySoft.pl
