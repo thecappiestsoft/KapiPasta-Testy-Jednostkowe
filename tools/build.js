@@ -35,7 +35,17 @@ function pyEngine() {
     close() { srv.stdin.end(); },
   };
 }
-const ENGINES = { py: pyEngine };
+function csEngine() {
+  const CS = require('./cs.js');
+  const clean = r => { (r.tests || []).forEach(x => { x.ms = 0; }); return r; };
+  return {
+    runs: 0,
+    tests(files) { this.runs++; return Promise.resolve(clean(CS.mstest(files))); },
+    script(files, main, stdin) { this.runs++; return Promise.resolve(CS.script(files, main, stdin || '')); },
+    close() { },
+  };
+}
+const ENGINES = { py: pyEngine, cs: csEngine };
 const COURSES = ['cpp', 'cs', 'py', 'java'];
 
 /* ---------- treść ---------- */
@@ -85,7 +95,7 @@ async function verifyEx(ex, w, E) {
     const r = await E.script(ex.files, ex.main, ex.stdin || '');
     if (r.err && !ex.allowErr) P(w, 'example error ' + errText(r));
     ex.out = norm(r.out); if (r.err) ex.err = r.tb || r.err;
-  } else if (ex.files && Object.keys(ex.files).some(f => /(^|\/)test|_test\./.test(f))) {
+  } else if (ex.files && Object.keys(ex.files).some(f => /(^|\/)test|_test\.|Tests?\.\w+$/.test(f))) {
     const r = await E.tests(ex.files, ex.fw);
     if (r.err && !ex.allowErr) P(w, 'example tests error ' + errText(r));
     if (!r.err && !(r.tests || []).length) P(w, 'example has no tests');

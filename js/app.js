@@ -296,7 +296,7 @@ function testWin(res, o = {}) {
   const bad = s.fail > 0 || res.err;
   const state = res.err ? tr('twErr') : !s.n ? tr('twNone') : bad ? tr('twFailed', { f: s.fail, p: s.pass, n: s.n }) : tr('twPassed', { n: s.n });
   const tree = Object.entries(groups).map(([g, xs]) => { const gb = xs.some(x => x.status === 'fail' || x.status === 'error'); return `<li class="tg">${stIco(gb ? 'fail' : 'pass')}<b>${esc(g)}</b><ul>${xs.map(x => `<li class="tt-${x.status}">${stIco(x.status)}<span class="tn">${esc(x.name)}</span>${o.live ? `<span class="tms">${x.ms || 0} ms</span>` : ''}${x.msg && (x.status !== 'pass') ? `<div class="tmsg">${esc(x.msg)}${x.file ? ` <span class="muted">(${esc(x.file)}:${x.line})</span>` : ''}</div>` : ''}</li>`).join('')}</ul></li>`; }).join('');
-  const errBox = res.err ? `<pre class="err tw-err">${esc(res.tb || res.err)}${res.file && !res.tb ? `\n  File "${esc(res.file)}", line ${res.line}` : ''}</pre>${errHint(res.etype || String(res.err).split(':')[0])}` : '';
+  const errBox = res.err ? `<pre class="err tw-err">${esc(res.tb || res.err)}${errWhere(res)}</pre>${errHint(res.etype || String(res.err).split(':')[0])}` : '';
   const head = ide === 'vs'
     ? `<div class="tw-h vs"><span class="tw-t">🧪 ${pl ? 'Eksplorator testów' : 'Test Explorer'}</span><span class="sp"></span><span class="engst">${engBadge()}</span>${o.rerun ? `<button class="btn sm ghost" data-act="${o.rerun}" title="${pl ? 'Uruchom wszystkie testy' : 'Run All Tests'}">▶▶</button>` : ''}</div>
        <div class="tw-sum vs"><span>${pl ? 'Testy' : 'Tests'}: <b>${s.n}</b></span><span class="okc">✔ ${s.pass}</span><span class="badc">✘ ${s.fail}</span>${s.skip ? `<span>⊘ ${s.skip}</span>` : ''}<span class="sp"></span><span class="muted">${pl ? 'Czas trwania' : 'Duration'}: ${ms} ms</span></div>`
@@ -305,11 +305,20 @@ function testWin(res, o = {}) {
   const detail = failed.length && ide === 'vs' ? `<div class="tw-det"><b>${pl ? 'Podsumowanie szczegółów testu' : 'Test Detail Summary'}</b>${failed.slice(0, 3).map(x => `<div>✘ <b>${esc(x.name)}</b><br><span class="mono">${esc(x.msg || '')}</span></div>`).join('')}</div>` : '';
   return `<div class="tw tw-${ide}">${head}<div class="tw-body"><ul class="ttree"><li class="tg root">${stIco(bad ? 'fail' : 'pass')}<b>${esc(ide === 'vs' ? solName() + '.Tests' : 'Test Results')}</b><ul>${tree}</ul></li></ul>${errBox}${detail}</div></div>`;
 }
+// miejsce błędu pod komunikatem: Python – „File …, line …”; C# – ślad stosu .NET (błędy kompilacji mają już plik i linię)
+function errWhere(r) {
+  if (!r.file || r.tb) return '';
+  if (S.course === 'py') return `\n  File "${esc(r.file)}", line ${r.line}`;
+  if (/\(\d+,\d+\)/.test(r.err) || !r.line) return '';
+  return `\n   at ${esc(r.file.replace(/\.\w+$/, ''))} in ${esc(projDir())}\\${esc(r.file)}:line ${r.line}`;
+}
 function consoleWin(r, o = {}) {
-  const cmd = S.course === 'py' ? `python ${o.main || 'main.py'}` : o.main || 'program';
+  const cs = S.course === 'cs';
+  const cmd = S.course === 'py' ? `python ${o.main || 'main.py'}` : cs ? 'dotnet run' : o.main || 'program';
   let h = `<span class="cmd">${esc(promptStr())}${esc(cmd)}</span>\n${esc(r.out || '')}`;
-  if (r.err) h += `<span class="err">${esc(r.tb || r.err)}</span>\n`;
-  h += `\n<span class="fin">Process finished with exit code ${r.err ? 1 : 0}</span>`;
+  if (r.err) h += `<span class="err">${esc(r.tb || r.err)}${errWhere(r)}</span>\n`;
+  const code = r.err ? (cs ? (r.phase === 'compile' ? 1 : -532462766) : 1) : 0;
+  h += cs ? (r.phase === 'compile' ? `\n<span class="fin">${S.lang === 'pl' ? 'Kompilacja nie powiodła się. Napraw błędy i uruchom ponownie.' : 'The build failed. Fix the build errors and run again.'}</span>` : `\n<span class="fin">${esc(projDir())}\\bin\\Debug\\net8.0\\${solName()}.exe (process 4242) exited with code ${code}.</span>`) : `\n<span class="fin">Process finished with exit code ${code}</span>`;
   return `<div class="run"><div class="run-h"><span class="ri">▶</span> ${tr('runTitle')}: <b>${esc((o.main || 'main').replace(/\.\w+$/, ''))}</b><span class="sp"></span><span class="engst">${engBadge()}</span></div><pre class="run-out">${h}</pre>${r.err ? errHint(r.etype) : ''}</div>`;
 }
 const projDir = () => (ideOf() === 'vs' ? 'C:\\Users\\Kapi\\source\\repos\\' + solName() : ideOf() === 'intellij' ? 'C:\\Users\\Kapi\\IdeaProjects\\' + solName() : 'C:\\Users\\Kapi\\PycharmProjects\\' + solName());
@@ -571,11 +580,16 @@ const SB = { files: null, ftab: null, res: null, out: null, busy: false, fw: 'un
 const SB_DEF = () => ({
   py: { 'kapi.py': S.lang === 'pl' ? 'def ile_pomaranczy(dni):\n    """Kapi zjada 3 pomarańcze dziennie."""\n    return dni * 3\n\n\ndef main():\n    dni = int(input("Ile dni? "))\n    print("Pomarańcze:", ile_pomaranczy(dni))\n\n\nif __name__ == \'__main__\':\n    main()\n' : 'def ile_pomaranczy(dni):\n    """Kapi eats 3 oranges a day."""\n    return dni * 3\n\n\ndef main():\n    dni = int(input("How many days? "))\n    print("Oranges:", ile_pomaranczy(dni))\n\n\nif __name__ == \'__main__\':\n    main()\n',
     'test_kapi.py': 'import unittest\nfrom kapi import ile_pomaranczy\n\n\nclass TestKapi(unittest.TestCase):\n    def test_ile_pomaranczy_dwa_dni_zwraca_6(self):\n        # Arrange\n        dni = 2\n        # Act\n        wynik = ile_pomaranczy(dni)\n        # Assert\n        self.assertEqual(wynik, 6)\n\n    def test_ile_pomaranczy_zero_dni_zwraca_0(self):\n        self.assertEqual(ile_pomaranczy(0), 0)\n\n\nif __name__ == \'__main__\':\n    unittest.main()\n' },
+  cs: { 'Kapi.cs': S.lang === 'pl'
+      ? 'namespace KapiTesty\n{\n    public class Kapi\n    {\n        // Kapi zjada 3 pomarańcze dziennie\n        public static int IlePomaranczy(int dni)\n        {\n            return dni * 3;\n        }\n    }\n}\n'
+      : 'namespace KapiTesty\n{\n    public class Kapi\n    {\n        // Kapi eats 3 oranges a day\n        public static int IlePomaranczy(int dni)\n        {\n            return dni * 3;\n        }\n    }\n}\n',
+    'Program.cs': S.lang === 'pl' ? 'using KapiTesty;\n\nConsole.Write("Ile dni? ");\nint dni = int.Parse(Console.ReadLine());\nConsole.WriteLine("Pomarańcze: " + Kapi.IlePomaranczy(dni));\n' : 'using KapiTesty;\n\nConsole.Write("How many days? ");\nint dni = int.Parse(Console.ReadLine());\nConsole.WriteLine("Oranges: " + Kapi.IlePomaranczy(dni));\n',
+    'KapiTests.cs': 'using Microsoft.VisualStudio.TestTools.UnitTesting;\n\nnamespace KapiTesty.Tests\n{\n    [TestClass]\n    public class KapiTests\n    {\n        [TestMethod]\n        public void IlePomaranczy_DwaDni_Zwraca6()\n        {\n            // Arrange\n            int dni = 2;\n            // Act\n            int wynik = Kapi.IlePomaranczy(dni);\n            // Assert\n            Assert.AreEqual(6, wynik);\n        }\n\n        [TestMethod]\n        public void IlePomaranczy_ZeroDni_Zwraca0()\n        {\n            Assert.AreEqual(0, Kapi.IlePomaranczy(0));\n        }\n    }\n}\n' },
 }[S.course] || { 'main.txt': '' });
 function sbFiles() { if (!SB.files) SB.files = SB_DEF(); return SB.files; }
 function sandboxView() {
   const f = sbFiles(); const names = fileOrder(f); const cur = SB.ftab && f[SB.ftab] !== undefined ? SB.ftab : names[0]; SB.ftab = cur;
-  const prog = names.find(n => !isTestName(n));
+  const prog = f['Program.cs'] !== undefined ? 'Program.cs' : names.find(n => !isTestName(n));
   if (!engine()) return `<div class="doc"><div class="crumb">// ${tr('sandbox')}</div><div class="readme soonbox">${capy({ size: 100, mood: 'think' })}<p>🚧 ${tr('soonTitle', { c: CINFO[S.course].name })}</p></div></div>`;
   return `<div class="doc"><div class="crumb">// ${tr('sandbox')}</div><h1>🏖️ ${tr('sbTitle')}</h1><p class="muted">${tr('sbDesc')}</p>
 <div class="code">${fileTabs('sb', names, cur)}<div class="code-head">${fileIco(cur)} <span>${esc(cur)}</span><span class="sp"></span>${S.course === 'py' ? `<select class="inp sm" id="sbfw" style="width:auto"><option value="unittest" ${SB.fw === 'unittest' ? 'selected' : ''}>unittest</option><option value="pytest" ${SB.fw === 'pytest' ? 'selected' : ''}>pytest</option></select>` : ''}<button class="btn sm ghost" data-act="sbreset">${tr('reset')}</button></div>${editorHtml('ed', f[cur], 12, langOf(cur))}</div>
