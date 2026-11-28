@@ -141,7 +141,7 @@ async function verifyTask(t, w, E) {
         t.res = brief(r);
         if (t.noerr) {
           if (r.err) P(w, 'logic bug: tests do not start: ' + errText(r));
-          else if (KCheck.allGreen(r)) P(w, 'logic bug: all tests already green');
+          else if (KCheck.allGreen(r) && !t.stillGreen) P(w, 'logic bug: all tests already green');
           else if ((r.tests || []).some(x => x.status === 'error')) P(w, 'logic bug: a test errors (expected only failed assertions): ' + failingNames(r));
         } else {
           const at = [r.err ? r : null].concat((r.tests || []).filter(x => x.status === 'error')).filter(Boolean);

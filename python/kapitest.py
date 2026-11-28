@@ -274,6 +274,8 @@ def _run_pytest(files, d):
                         if not rel.startswith('..') and os.path.exists(os.path.join(d, rel)):
                             item['file'], item['line'] = rel.replace(os.sep, '/'), loc.lineno
                     et = (item['msg'].split(':')[0] if ':' in item['msg'] else item['msg']).strip()
+                    if et == 'Failed':  # pytest.fail / „DID NOT RAISE” – nieudane sprawdzenie, nie błąd
+                        et = 'AssertionError'
                     item['etype'] = 'AssertionError' if item['msg'].startswith('assert') or et == 'AssertionError' else et
                     if item['etype'] != 'AssertionError' and report.when == 'call':
                         item['status'] = 'error'
