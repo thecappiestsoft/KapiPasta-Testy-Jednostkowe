@@ -1224,7 +1224,7 @@ class Interp {
     // bind params once in a scope to evaluate :this()/:base() args
     const sc = new Scope(null);
     const tmp = { cls: C, self: o, sc, isCtor: true, m: ct };
-    ct.params.forEach((p, k) => { this.resolveType(p.type, p); sc.v.set(p.name, k < args.length ? (args[k] instanceof Ref ? { t: p.type, ref: args[k] } : { t: p.type, v: this.conv(args[k], p.type, false, nd) }) : { t: p.type, v: p.def ? this.ev(p.def, tmp) : null }); });
+    ct.params.forEach((p, k) => { this.resolveType(p.type, p); if (p.mod === 'params') { const arr = (args.length === ct.params.length && args[k] instanceof Arr) ? args[k] : new Arr(p.type.el, args.slice(k).map(x => this.conv(x instanceof Ref ? x.get() : x, p.type.el, false, nd))); sc.v.set(p.name, { t: p.type, v: arr }); return; } sc.v.set(p.name, k < args.length ? (args[k] instanceof Ref ? { t: p.type, ref: args[k] } : { t: p.type, v: this.conv(args[k], p.type, false, nd) }) : { t: p.type, v: p.def ? this.ev(p.def, tmp) : null }); });
     if (ct.init && ct.init.which === 'this') { const a2 = this.evArgs(ct.init.args, tmp); this.construct(C, o, a2, ct.init); }
     else {
       this.runFieldInits(o, C);
