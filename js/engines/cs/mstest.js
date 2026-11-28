@@ -20,6 +20,9 @@ function defUt(name, base) {
 }
 defUt('UnitTestAssertException', 'Exception'); defUt('AssertFailedException', 'UnitTestAssertException'); defUt('AssertInconclusiveException', 'UnitTestAssertException');
 
+const TC = { name: 'TestContext', native: true, ns: UT_NS, base: EXC.object, kind: 'class', fields: new Map(), props: new Map(), methods: new Map(), ctors: [], ops: new Map(), ifaces: [], sv: {}, sinit: true,
+  nget: { TestName: o => o.f.TestName || null } };
+EXC.TestContext = TC;
 const HOST_TYPES = new Set(['Assert', 'CollectionAssert', 'StringAssert', 'TestContext', 'TestClass', 'TestMethod', 'DataRow', 'DataTestMethod', 'ExpectedException']);
 
 /* ---------- formatowanie wartości jak MSTest ---------- */
@@ -249,6 +252,25 @@ const isTestSrc = (f, src) => /Microsoft\.VisualStudio\.TestTools\.UnitTesting|\
 function crossProject(files, units) {
   const app = []; // { name, ns, pub }
   for (const [f, u] of Object.entries(units)) if (!isTestSrc(f, files[f])) for (const D of u.types) app.push({ name: D.name, ns: D.ns || null, pub: D.access === 'public' });
+  const allNs = new Set(); for (const u of Object.values(units)) for (const n of u.nss || []) { const p = n.split('.'); for (let k = 1; k <= p.length; k++) allNs.add(p.slice(0, k).join('.')); }
+  // using X; – przestrzeń nazw musi istnieć (System…, MSTest albo zadeklarowana w rozwiązaniu)
+  for (const f of Object.keys(units)) {
+    let toks; try { toks = CS.lex(files[f]); } catch (e) { continue; }
+    for (let k = 0; k < toks.length; k++) {
+      if (!(toks[k].t === 'kw' && toks[k].v === 'using') || (toks[k - 1] && !(toks[k - 1].t === 'op' && (toks[k - 1].v === ';' || toks[k - 1].v === '{' || toks[k - 1].v === '}')))) continue;
+      const parts = []; let j = k + 1;
+      if (toks[j] && (toks[j].v === 'static' || toks[j].v === '(' || toks[j].v === 'var')) continue;
+      if (toks[j + 1] && toks[j + 1].v === '=') continue;
+      while (toks[j] && toks[j].t === 'id') { parts.push(toks[j]); if (toks[j + 1] && toks[j + 1].v === '.') j += 2; else { j++; break; } }
+      if (!parts.length || !(toks[j] && toks[j].v === ';')) continue;
+      const name = parts.map(t => t.v).join('.');
+      if (/^(System|Microsoft)(\.|$)/.test(name) || allNs.has(name)) continue;
+      let bad = 0; while (bad < parts.length - 1 && allNs.has(parts.slice(0, bad + 1).map(t => t.v).join('.'))) bad++;
+      const t = parts[bad];
+      if (bad) throw new CsError('CS0234', `The type or namespace name '${t.v}' does not exist in the namespace '${parts.slice(0, bad).map(x => x.v).join('.')}' (are you missing an assembly reference?)`, t.line, t.col, f);
+      throw new CsError('CS0246', `The type or namespace name '${t.v}' could not be found (are you missing a using directive or an assembly reference?)`, t.line, t.col, f);
+    }
+  }
   if (!app.length) return;
   for (const [f, u] of Object.entries(units)) {
     if (!isTestSrc(f, files[f])) continue;
@@ -332,7 +354,7 @@ CS.mstest = function (files, opts = {}) {
       if (!runTests.length) continue;
       // [ClassInitialize]
       let classErr = null;
-      try { it.ensureStatic(C); for (const ci of cinit) { const mm = M(ci); it.invoke(mm, null, mm.params.map(() => null), mm); } }
+      try { it.ensureStatic(C); for (const ci of cinit) { const mm = M(ci); it.invoke(mm, null, mm.params.map(() => new Obj(TC)), mm); } }
       catch (e) { if (e instanceof CsThrow) classErr = e; else throw e; }
       for (const { m, rows } of runTests) {
         const ignored = hasAttr(m, 'Ignore');
