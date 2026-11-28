@@ -227,6 +227,7 @@ function javacMsg(e) {
   return JT(m);
 }
 CS.javacMsg = javacMsg;
+CS.javaType = t => JT(CS.tname(t));
 
 /* ---------- budowanie projektu ---------- */
 const jFiles = files => Object.keys(files).filter(f => /\.java$/i.test(f));
@@ -254,6 +255,25 @@ function compile(files) {
 function packages(files, units, infos) {
   const app = [];
   for (const [f, u] of Object.entries(units)) for (const D of u.types) app.push({ name: D.name, pkg: infos[f].pkg || '', pub: D.access === 'public', file: f });
+  const projPkgs = new Set(Object.values(infos).map(i => i.pkg || ''));
+  const EXT = new Set(['java.util', 'java.time', 'java.time.temporal', 'java.time.format', 'java.util.function', 'java.util.stream', 'java.io', 'java.lang', 'java.math', 'java.nio.file', 'java.text',
+    'org.junit.jupiter.api', 'org.junit.jupiter.api.function', 'org.junit.jupiter.params', 'org.junit.jupiter.params.provider', 'org.opentest4j']);
+  // import a.b.C; – pakiet musi istnieć, a klasa z pakietu projektu musi w nim być
+  for (const [f, info] of Object.entries(infos)) for (const im of info.imports) {
+    const parts = im.name.split('.'); let pkg, cls;
+    if (im.isStatic) { pkg = parts.slice(0, -2).join('.'); cls = parts[parts.length - 2]; } else if (parts[parts.length - 1] === '*') { pkg = parts.slice(0, -1).join('.'); cls = null; } else { pkg = parts.slice(0, -1).join('.'); cls = parts[parts.length - 1]; }
+    const t = im.tok;
+    if (projPkgs.has(pkg) && pkg) {
+      const A = cls && app.find(x => x.pkg === pkg && x.name === cls);
+      if (cls && !A) throw new CsError('JAVA', `cannot find symbol\n  symbol:   class ${cls}\n  location: package ${pkg}`, t.line, t.col, f);
+      if (A && !A.pub && (info.pkg || '') !== pkg) throw new CsError('JAVA', `${pkg}.${cls} is not public in ${pkg}; cannot be accessed from outside package`, t.line, t.col, f);
+      continue;
+    }
+    if (!EXT.has(pkg)) {
+      // pakiet nadrzędny klasy (np. import kalkulator.Kalkulator.Wewn) albo nieistniejący pakiet
+      throw new CsError('JAVA', `package ${pkg} does not exist`, t.line, t.col, f);
+    }
+  }
   for (const [f, u] of Object.entries(units)) {
     const info = infos[f]; const mine = new Set(u.types.map(D => D.name));
     let toks; try { toks = CS.lex(files[f], 0, 0, { java: true, kw: JU.JKW, ops: ['->', '::'].concat(CS.LEX_OPS) }); } catch (e) { continue; }

@@ -955,6 +955,11 @@ class Interp {
   }
   canAccess(m, fr) {
     const a = m.access;
+    // Java: dostęp pakietowy (bez modyfikatora) i protected – tylko ten sam pakiet albo podklasa
+    if (this.java && a === 'internal' && fr && fr.cls && m.cls && fr.cls.decl && m.cls.decl && (fr.cls.decl.ns || '') !== (m.cls.decl.ns || '') && !this.isSub(fr.cls, m.cls)) {
+      const what = m.k === 'Method' ? `${m.name}(${(m.params || []).map(p => CS.javaType ? CS.javaType(p.type) : tname(p.type)).join(',')})` : m.name;
+      this.err('JAVA', `${what} is not public in ${m.cls.name}; cannot be accessed from outside package`);
+    }
     if (a === 'public' || a === 'internal' || !a) return true;
     if (!fr.cls) return false;
     if (a === 'private') { let c = fr.cls; while (c) { if (c === m.cls) return true; c = c.outerCls; } return fr.cls === m.cls || (fr.cls.decl && m.cls.decl && this.isNested(fr.cls, m.cls)); }
