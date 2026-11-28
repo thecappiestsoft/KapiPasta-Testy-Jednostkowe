@@ -62,6 +62,7 @@ function sameKind(a, b) {
   return typeof a === typeof b && (a instanceof N) === (b instanceof N);
 }
 
+const exName = (it, tn) => { const C = it.nativeClass(tn) || it.classes.get(tn); return C && C.native ? (C.ns || 'System') + '.' + tn : tn; };
 function host() {
   const fail = (it, nd, what, msg, user) => {
     const text = (`${what} failed. ` + (msg || '') + (user ? (msg ? ' ' : '') + user : '')).replace(/\s+$/, '');
@@ -86,7 +87,6 @@ function host() {
     if (exact) return c.name === tn;
     while (c) { if (c.name === tn) return true; c = c.base; } return false;
   };
-  const exName = (it, tn) => { const C = it.nativeClass(tn) || it.classes.get(tn); return C && C.native ? (C.ns || 'System') + '.' + tn : tn; };
 
   function throwsCheck(it, a, nd, targs, n, exact) {
     const tn = typeOfArg(it, targs, null) || 'Exception';
