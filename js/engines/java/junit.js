@@ -278,7 +278,7 @@ function errOut(e, res, it) {
     res.file = e.file || (it && it.file) || null;
     const ex = e.ex; const m = ex.f.Message;
     res.exName = CS.jfqcn(it, ex); res.etype = ex.cls.name; res.msg = m;
-    res.err = `Exception in thread "main" ${res.exName}${m === null || m === undefined ? '' : ': ' + m}` + (res.file ? `\n\tat (${res.file}:${e.line})` : '');
+    res.err = `Exception in thread "main" ${res.exName}${m === null || m === undefined ? '' : ': ' + m}` + (e.trace || []).map(f => `\n\tat ${f.cls}.${f.m === f.cls ? '<init>' : f.m}(${f.file}:${f.line})`).join('');
   } else if (res.etype === 'StackOverflowException') { res.etype = 'StackOverflowError'; res.err = 'Exception in thread "main" java.lang.StackOverflowError'; }
   else if (it && res.line) res.file = it.file || null;
   return res;

@@ -1206,6 +1206,12 @@ class Interp {
       return r;
     } catch (e) {
       if (isStackErr(e)) throw new StackOverflow(nd ? nd.line : this.line);
+      // Java: ślad stosu (at Klasa.metoda(Plik.java:linia))
+      if (this.java && e instanceof CsThrow && m.cls) {
+        if (!e.trace) e.trace = [];
+        if (e.trace.length < 12) e.trace.push({ cls: (m.cls.decl && m.cls.decl.ns ? m.cls.decl.ns + '.' : '') + m.cls.name, m: m.name, file: e.trace.length ? e.pfile : e.file, line: e.trace.length ? e.pline : e.line });
+        e.pline = nd ? nd.line : null; e.pfile = (nd && nd.file) || e.pfile;
+      }
       throw e;
     } finally { this.depth--; this.line = saveLine; }
   }

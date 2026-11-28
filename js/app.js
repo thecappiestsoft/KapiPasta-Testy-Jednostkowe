@@ -309,12 +309,13 @@ function testWin(res, o = {}) {
 function errWhere(r) {
   if (!r.file || r.tb) return '';
   if (S.course === 'py') return `\n  File "${esc(r.file)}", line ${r.line}`;
+  if (S.course === 'java') return '';
   if (/\(\d+,\d+\)/.test(r.err) || !r.line) return '';
   return `\n   at ${esc(r.file.replace(/\.\w+$/, ''))} in ${esc(projDir())}\\${esc(r.file)}:line ${r.line}`;
 }
 function consoleWin(r, o = {}) {
   const cs = S.course === 'cs';
-  const cmd = S.course === 'py' ? `python ${o.main || 'main.py'}` : cs ? 'dotnet run' : o.main || 'program';
+  const cmd = S.course === 'py' ? `python ${o.main || 'main.py'}` : cs ? 'dotnet run' : S.course === 'java' ? `"C:\\Program Files\\Java\\jdk-21\\bin\\java.exe" -Dfile.encoding=UTF-8 -classpath out\\production\\${solName()} ${(o.main || 'Main.java').replace(/\.java$/, '')}` : o.main || 'program';
   let h = `<span class="cmd">${esc(promptStr())}${esc(cmd)}</span>\n${esc(r.out || '')}`;
   if (r.err) h += `<span class="err">${esc(r.tb || r.err)}${errWhere(r)}</span>\n`;
   const code = r.err ? (cs ? (r.phase === 'compile' ? 1 : -532462766) : 1) : 0;
@@ -585,11 +586,16 @@ const SB_DEF = () => ({
       : 'namespace KapiTesty\n{\n    public class Kapi\n    {\n        // Kapi eats 3 oranges a day\n        public static int IlePomaranczy(int dni)\n        {\n            return dni * 3;\n        }\n    }\n}\n',
     'Program.cs': S.lang === 'pl' ? 'using KapiTesty;\n\nConsole.Write("Ile dni? ");\nint dni = int.Parse(Console.ReadLine());\nConsole.WriteLine("Pomarańcze: " + Kapi.IlePomaranczy(dni));\n' : 'using KapiTesty;\n\nConsole.Write("How many days? ");\nint dni = int.Parse(Console.ReadLine());\nConsole.WriteLine("Oranges: " + Kapi.IlePomaranczy(dni));\n',
     'KapiTests.cs': 'using Microsoft.VisualStudio.TestTools.UnitTesting;\n\nnamespace KapiTesty.Tests\n{\n    [TestClass]\n    public class KapiTests\n    {\n        [TestMethod]\n        public void IlePomaranczy_DwaDni_Zwraca6()\n        {\n            // Arrange\n            int dni = 2;\n            // Act\n            int wynik = Kapi.IlePomaranczy(dni);\n            // Assert\n            Assert.AreEqual(6, wynik);\n        }\n\n        [TestMethod]\n        public void IlePomaranczy_ZeroDni_Zwraca0()\n        {\n            Assert.AreEqual(0, Kapi.IlePomaranczy(0));\n        }\n    }\n}\n' },
+  java: { 'Kapi.java': S.lang === 'pl'
+      ? 'package kapi;\n\npublic class Kapi {\n    // Kapi zjada 3 pomarańcze dziennie\n    public static int ilePomaranczy(int dni) {\n        return dni * 3;\n    }\n}\n'
+      : 'package kapi;\n\npublic class Kapi {\n    // Kapi eats 3 oranges a day\n    public static int ilePomaranczy(int dni) {\n        return dni * 3;\n    }\n}\n',
+    'Main.java': S.lang === 'pl' ? 'package kapi;\n\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.print("Ile dni? ");\n        int dni = sc.nextInt();\n        System.out.println("Pomarańcze: " + Kapi.ilePomaranczy(dni));\n    }\n}\n' : 'package kapi;\n\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.print("How many days? ");\n        int dni = sc.nextInt();\n        System.out.println("Oranges: " + Kapi.ilePomaranczy(dni));\n    }\n}\n',
+    'KapiTest.java': 'package kapi;\n\nimport org.junit.jupiter.api.Test;\n\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass KapiTest {\n\n    @Test\n    void ilePomaranczy_dwaDni_zwraca6() {\n        // Arrange\n        int dni = 2;\n        // Act\n        int wynik = Kapi.ilePomaranczy(dni);\n        // Assert\n        assertEquals(6, wynik);\n    }\n\n    @Test\n    void ilePomaranczy_zeroDni_zwraca0() {\n        assertEquals(0, Kapi.ilePomaranczy(0));\n    }\n}\n' },
 }[S.course] || { 'main.txt': '' });
 function sbFiles() { if (!SB.files) SB.files = SB_DEF(); return SB.files; }
 function sandboxView() {
   const f = sbFiles(); const names = fileOrder(f); const cur = SB.ftab && f[SB.ftab] !== undefined ? SB.ftab : names[0]; SB.ftab = cur;
-  const prog = f['Program.cs'] !== undefined ? 'Program.cs' : names.find(n => !isTestName(n));
+  const prog = f['Program.cs'] !== undefined ? 'Program.cs' : f['Main.java'] !== undefined ? 'Main.java' : names.find(n => !isTestName(n));
   if (!engine()) return `<div class="doc"><div class="crumb">// ${tr('sandbox')}</div><div class="readme soonbox">${capy({ size: 100, mood: 'think' })}<p>🚧 ${tr('soonTitle', { c: CINFO[S.course].name })}</p></div></div>`;
   return `<div class="doc"><div class="crumb">// ${tr('sandbox')}</div><h1>🏖️ ${tr('sbTitle')}</h1><p class="muted">${tr('sbDesc')}</p>
 <div class="code">${fileTabs('sb', names, cur)}<div class="code-head">${fileIco(cur)} <span>${esc(cur)}</span><span class="sp"></span>${S.course === 'py' ? `<select class="inp sm" id="sbfw" style="width:auto"><option value="unittest" ${SB.fw === 'unittest' ? 'selected' : ''}>unittest</option><option value="pytest" ${SB.fw === 'pytest' ? 'selected' : ''}>pytest</option></select>` : ''}<button class="btn sm ghost" data-act="sbreset">${tr('reset')}</button></div>${editorHtml('ed', f[cur], 12, langOf(cur))}</div>

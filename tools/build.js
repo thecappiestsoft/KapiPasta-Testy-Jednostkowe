@@ -45,7 +45,26 @@ function csEngine() {
     close() { },
   };
 }
-const ENGINES = { py: pyEngine, cs: csEngine };
+// --javac: każde uruchomienie porównywane z prawdziwym javac + JVM (tools/javacheck.js); różnice trafiają do raportu
+const JAVAC = process.argv.includes('--javac');
+function javaEngine() {
+  const CS = require('./java.js');
+  const clean = r => { (r.tests || []).forEach(x => { x.ms = 0; }); return r; };
+  const JC = JAVAC ? require('./javacheck.js') : null; const real = JC ? JC.start() : null; const seen = new Set();
+  const cmp = async (kind, files, main, stdin, kapi) => {
+    const key = JSON.stringify([kind, files, main, stdin]); if (seen.has(key)) return; seen.add(key);
+    const r = await real.run(files, kind, main, stdin);
+    const d = kind === 'tests' ? JC.diffTests(kapi, r) : JC.diffScript(Object.assign({}, kapi, { outNoEcho: CS.jscript(files, main, stdin || '', { echo: false }).out }), r);
+    if (d.length) P('javac', `${kind}${main ? ' ' + main : ''} [${Object.keys(files).join(', ')}]:\n    ` + d.join('\n    ') + (process.argv.includes('--javac-src') ? '\n' + Object.entries(files).map(([n, c]) => '--- ' + n + '\n' + c).join('\n') : ''));
+  };
+  return {
+    runs: 0,
+    async tests(files) { this.runs++; const r = clean(CS.junit(files)); if (real) await cmp('tests', files, null, '', r); return r; },
+    async script(files, main, stdin) { this.runs++; const r = CS.jscript(files, main, stdin || ''); if (real) await cmp('main', files, main, stdin || '', r); return r; },
+    close() { if (real) real.close(); },
+  };
+}
+const ENGINES = { py: pyEngine, cs: csEngine, java: javaEngine };
 const COURSES = ['cpp', 'cs', 'py', 'java'];
 
 /* ---------- treść ---------- */

@@ -737,6 +737,7 @@ wrap('getBuiltinMember', function (orig, o, n, nd, fr) {
 });
 wrap('callStatic', function (orig, tn, n, args, nd, fr, soft, targs) {
   if (this.host && this.host.callStatic) { const r = this.host.callStatic(tn, n, args, nd, this, targs, fr); if (r !== NOPE) return r; }
+  if (this.classes.has(tn)) return orig.call(this, tn, n, args, nd, fr, soft, targs);
   if (this.enums.has(tn)) {
     const E = this.enums.get(tn); const a = this.deref(args);
     if (n === 'values') return new Arr({ n: E.name }, E.members.map(m => new EnumVal(E, m.v)));
