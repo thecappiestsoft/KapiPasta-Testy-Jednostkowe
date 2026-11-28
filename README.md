@@ -5,7 +5,7 @@ Aplikacja do nauki **testów jednostkowych** z grywalizacją i kapibarą Kapi �
 | kurs | biblioteki testowe | wygląd IDE | stan |
 |---|---|---|---|
 | **Python** | `unittest` + `pytest` (prawdziwe, przez Pyodide) | PyCharm | ✅ 15 działów, 45 lekcji, 600 zadań |
-| **C#** | MSTest | Visual Studio | 🚧 w przygotowaniu |
+| **C#** | MSTest (emulacja na interpreterze KapiSharp, w przeglądarce) | Visual Studio | ✅ 15 działów, 45 lekcji, 600 zadań |
 | **Java** | JUnit 5 | IntelliJ IDEA | 🚧 w przygotowaniu |
 | **C++** | do wyboru: Microsoft CppUnitTest albo GoogleTest | Visual Studio | 🚧 w przygotowaniu |
 
@@ -31,7 +31,7 @@ To statyczna strona: bez serwera, bez bazy i bez kroku budowania w przeglądarce
   - **napisz testy** – testy ucznia są sprawdzane **mutacyjnie**: muszą przejść na poprawnym kodzie i wykryć **każdą** podstawioną błędną wersję (mutanta), np. `>=` zamienione na `>`,
   - **napisz kod pod gotowe testy** – testy jako specyfikacja.
 - **Przykłady:** każdy z animowaną sceną z Kapi (tablica testów, AAA, oś wartości brzegowych) i przyciskiem ▶ Uruchom testy.
-- **Plac zabaw:** własny moduł + własne testy, `unittest` albo `pytest`, uruchamianie testów i programu (z danymi dla `input()`).
+- **Plac zabaw:** własny kod + własne testy (Python: `unittest` albo `pytest`; C#: MSTest), uruchamianie testów i programu (z danymi dla `input()` / `Console.ReadLine()`).
 - **Postęp i nauczyciel:** zakodowany plik postępu (osobny dla każdego kursu), panel nauczyciela z PIN-em, tabelą klasy, oceną działów, eksportem CSV, weryfikacją rozwiązań i odblokowywaniem działów.
 
 ### Działy (wspólne dla wszystkich kursów)
@@ -54,6 +54,26 @@ To statyczna strona: bez serwera, bez bazy i bez kroku budowania w przeglądarce
 | 14 | Testy parametryzowane | `subTest`, `@pytest.mark.parametrize` (odpowiedniki `[DataRow]` i `@ParameterizedTest`), projekt tabeli przypadków |
 | 15 | Nazewnictwo i dokumentacja | `metoda_scenariusz_wynik`, zielone i czerwone przebiegi – zrzuty ekranu, zadanie egzaminacyjne od A do Z |
 
+Kurs C# (MSTest) ma te same działy, z lekcjami dopasowanymi do Visual Studio:
+
+| # | lekcje (C#) |
+|---|---|
+| 1 | projekt MSTest, odwołanie do projektu + `using` + `public` (CS0246/CS0122), Eksplorator testów |
+| 2 | Arrange–Act–Assert, `[TestInitialize]`/`[TestCleanup]`/`[ClassInitialize]`, jeden test – jedno zachowanie |
+| 3 | `Assert.AreEqual`/`AreNotEqual` (komunikat, `ignoreCase`), `IsTrue`/`IsFalse`/`IsNull`/`IsInstanceOfType`, delta dla `double` i `decimal` |
+| 4 | NWD/NWW, liczby pierwsze, doskonałe i sito, silnia (`long`, przepełnienie) i Fibonacci |
+| 5 | sortowanie w miejscu i `CollectionAssert`, quicksort i wyrocznia `Array.Sort`, wyszukiwanie z wartownikiem i binarne |
+| 6 | PESEL, siła hasła, e-mail |
+| 7 | klasy równoważności, progi ocen, progi kwotowe na `decimal` |
+| 8 | `CollectionAssert.AreEqual`/`AreEquivalent`/`Contains`, listy obiektów, `Dictionary` i `HashSet` |
+| 9 | stan po konstruktorze, `WplacSrodki`/`WyplacSrodki`/`ZwiekszLicznik`, `ZmienHaslo` i blokada konta |
+| 10 | szyfr Cezara, samogłoski (polskie znaki), palindromy, `StringAssert` |
+| 11 | `Assert.ThrowsException`, `[ExpectedException]`, komunikat i stan po wyjątku, typy wyjątków (`FormatException`, `ArgumentNullException`…) |
+| 12 | wiek z daty urodzenia i wstrzykiwany zegar `Func<DateTime>`, lata przestępne (wyrocznia `DateTime.IsLeapYear`), dni robocze |
+| 13 | zakres i własności losowania, ziarno `new Random(seed)`, interfejs + ręczny zastępnik (stub) |
+| 14 | `[DataTestMethod]` + `[DataRow]`, `[DynamicData]`, projekt tabeli przypadków, `DisplayName` |
+| 15 | `Metoda_Scenariusz_Wynik`, zrzuty przebiegu pozytywnego i negatywnego, zadanie egzaminacyjne (klasa `Trojkat`) od A do Z |
+
 ## Struktura projektu
 
 ```
@@ -65,6 +85,8 @@ js/
   app.js                    ← aplikacja: kursy, widoki, zadania, okno wyników testów, plac zabaw, postęp, oceny, odblokowania
   check.js                  ← sprawdzanie zadań (w tym mutacyjne) – TEN SAM plik używa tools/build.js
   engine.js                 ← silniki języków w przeglądarce (Python: Pyodide w Web Workerze; tryb ?kt=local)
+  engines/cs.js             ← silnik C# w przeglądarce (ENG.cs → CS.mstest / CS.script)
+  engines/cs/*.js           ← KapiSharp (lexer, parser, runtime, builtins, check – z KapiPasta-CS) + mstest.js (emulacja MSTest)
   teacher.js                ← panel nauczyciela (osobna tabela dla każdego kursu)
   i18n.js                   ← teksty interfejsu PL/EN, klimaty (WORDS), odznaki (BADGES)
   scenes.js                 ← kapibara Kapi i animowane sceny przykładów
@@ -76,9 +98,12 @@ content/
   _common.js                ← wspólne funkcje treści (QZ, OUT, RES, WHICH, NUM, FILL, BUG, TESTS, IMPL, EX, PRE, TABLE, EXAM, TIP)
   py/00_helpers.js          ← pomocnicze funkcje kursu Python (UT – plik unittest, PT – plik pytest)
   py/01_konfiguracja.js … 15_dokumentacja.js
+  cs/00_helpers.js          ← pomocnicze funkcje kursu C# (MST – plik testów MSTest, NSC – klasa w przestrzeni nazw)
+  cs/01_konfiguracja.js … 15_dokumentacja.js
 tools/
   build.js                  ← sprawdza CAŁY kurs (PL i EN) prawdziwymi testami i zapisuje js/data/*.js
   pyserver.py               ← silnik Pythona dla build.js (protokół JSON-lines)
+  cs.js                     ← ładuje KapiSharp + KapiMSTest w Node (te same pliki co w przeglądarce)
   devserver.py              ← serwer deweloperski: pliki + /kt/<funkcja> (tryb ?kt=local bez Pyodide)
   bundle.js                 ← wersja jednoplikowa: dist/kapipasta-testy.html
 .github/workflows/verify.yml← CI: sprawdzenie kursu i aktualności js/data przy każdym pushu
@@ -139,15 +164,28 @@ Teksty: `T('polski', 'English')` albo krótko `'«polski|English»'`. Kod w `` c
 | `EX(pliki, podpis, { main, green: false, scene })` | przykład w teorii |
 | `UT(importy, Klasa, [[nazwa, ciało], …], { setup, teardown, main })` | (Python) plik testów unittest |
 | `PT(importy, [[nazwa, ciało, dekorator, parametry], …])` | (Python) plik testów pytest; zadanie z pytest: `PYT` (`{ fw: 'pytest' }`) |
+| `MST(nsAplikacji, Klasa, [[nazwa, ciało, atrybuty, parametry], …], { init, cleanup, fields, extra, ns, usings, noAttr })` | (C#) plik testów MSTest (`using`, `namespace …Tests`, `[TestClass]`, metody `[TestMethod]`) |
+| `NSC(ns, kod, usings)` | (C#) kod klasy w `namespace ns { … }` |
 
 - **Nie zmieniaj kolejności opublikowanych zadań** – identyfikator zadania to `kurs:lekcja-indeks`, a postęp uczniów jest do niego przypięty. Nowe zadania dopisuj na końcu lekcji (pilnując 15/15/10 w dziale).
 - **Bez pytań o same kody błędów** – kody i komunikaty pojawiają się tylko w zadaniach „znajdź błąd” i w oknie wyników.
 
-### Nowy kurs (C#, Java, C++)
+### Nowy kurs (Java, C++)
 
 1. Silnik języka w `js/engines/<kurs>.js`, rejestrowany jako `window.ENG.<kurs> = { state, onState, label, tests(files, fw), script(files, main, stdin) }` – wyniki w tym samym formacie co `python/kapitest.py`.
 2. Ten sam silnik dla `tools/build.js` (wpis w `ENGINES`).
 3. Treść w `content/<kurs>/` (pomocnicze funkcje plików testów jak `UT`/`PT` w `00_helpers.js`). Kurs pojawia się w aplikacji, gdy ma treść.
+
+## Silnik C# – KapiSharp + KapiMSTest
+
+Kod C# uruchamia się w przeglądarce (bez serwera i bez .NET) – interpreterem **KapiSharp** z KapiPasta-CS, rozszerzonym o emulację MSTest (`js/engines/cs/mstest.js`). Ten sam kod sprawdza treść w `tools/build.js`.
+
+- **Rozwiązanie z dwóch projektów:** pliki z `using Microsoft.VisualStudio.TestTools.UnitTesting` / `[TestClass]` to projekt testów, reszta – aplikacja. Projekt testów widzi tylko typy `public` (CS0122) i tylko po `using` przestrzeni nazw aplikacji albo z przestrzeni zagnieżdżonej (CS0246); `using` nieistniejącej przestrzeni to CS0246/CS0234. `Program.cs` (instrukcje najwyższego poziomu) kompiluje się, ale podczas testów się nie wykonuje.
+- **Atrybuty:** `[TestClass]`, `[TestMethod]`, `[DataTestMethod]`, `[DataRow(…, DisplayName = …)]`, `[DynamicData(nameof(…))]` (właściwość lub metoda statyczna), `[TestInitialize]`, `[TestCleanup]`, `[ClassInitialize]` (z `TestContext`), `[ClassCleanup]`, `[ExpectedException(typeof(T), AllowDerivedTypes)]`, `[Ignore]`. Nowy obiekt klasy testów dla każdego testu. Klasa niepubliczna, metoda niepubliczna/statyczna/z parametrami bez danych – test nie jest wykrywany (ostrzeżenie UTA001/UTA007).
+- **Asercje:** `Assert.AreEqual`/`AreNotEqual` (z deltą, `ignoreCase`, komunikatem i formatem), `AreSame`, `IsTrue`/`IsFalse`, `IsNull`/`IsNotNull`, `IsInstanceOfType`, `Fail`, `Inconclusive`, `ThrowsException`/`ThrowsExactly`/`Throws` (zwracają wyjątek), `CollectionAssert.*` (`AreEqual`, `AreEquivalent`, `Contains`, `DoesNotContain`, `AllItemsAreUnique`, `AllItemsAreNotNull`, `IsSubsetOf`…), `StringAssert.Contains/StartsWith/EndsWith`. Komunikaty jak w Eksploratorze testów (`Assert.AreEqual failed. Expected:<5>. Actual:<4>.`). Asercje rzucają `AssertFailedException` – `catch (Exception)` w teście ją połknie, tak jak w .NET.
+- **Wyniki:** test zaliczony, niezaliczony (asercja), błąd (wyjątek – „Test method … threw exception”), pominięty (`[Ignore]`, `Inconclusive`); plik i linia błędu.
+- **Dopisane do KapiSharp:** atrybuty w drzewie składni, pliki i przestrzenie nazw w węzłach, `params` w konstruktorach, `DateTime` bez stref czasowych (ten sam wynik na każdym komputerze) z operatorami `<`, `==`, `-`, `AddMonths`/`AddYears` przycinające dzień jak w .NET, `Parse`/`TryParse`/`IsLeapYear`/`DaysInMonth`, `Math.Round` dla `double` liczony jak w .NET.
+- **Ograniczenia:** liczby i daty formatowane są jak w kulturze niezmiennej (kropka dziesiętna); algorytm `Random(seed)` nie jest identyczny z .NET (kurs nie opiera się na konkretnych wylosowanych liczbach); brak `async`, refleksji i bibliotek NuGet (np. Moq – kurs uczy ręcznych zastępników).
 
 ## Postęp ucznia i panel nauczyciela
 

@@ -179,7 +179,7 @@ function host() {
             let why = null;
             if (x === null || y === null) { if (x !== y) why = '(null)'; }
             else if (x.length !== y.length) why = '(Different number of elements.)';
-            else for (let k = 0; k < x.length; k++) if (!eqv(it, x[k], y[k])) { why = `(Element at index ${k} do not match. Expected:<${fmtV(it, x[k])}>. Actual:<${fmtV(it, y[k])}>.)`; break; }
+            else for (let k = 0; k < x.length; k++) if (!eqv(it, x[k], y[k])) { why = `(Element at index ${k} do not match.)`; break; }
             if (n === 'AreEqual' && why) fail(it, nd, W, why, userMsg(it, a, 2));
             if (n === 'AreNotEqual' && !why) fail(it, nd, W, '', userMsg(it, a, 2));
             return;
