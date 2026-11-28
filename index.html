@@ -21,8 +21,15 @@
   <script src="js/seal.js"></script>
   <!-- Task checks shared with tools/build.js (mutation testing of student tests) -->
   <script src="js/check.js"></script>
-  <!-- Language engines: Python (Pyodide + unittest / pytest) -->
+  <!-- Language engines: Python (Pyodide + unittest / pytest), C# (KapiSharp interpreter + MSTest) -->
   <script src="js/engine.js"></script>
+  <script src="js/engines/cs/lexer.js"></script>
+  <script src="js/engines/cs/parser.js"></script>
+  <script src="js/engines/cs/runtime.js"></script>
+  <script src="js/engines/cs/builtins.js"></script>
+  <script src="js/engines/cs/check.js"></script>
+  <script src="js/engines/cs/mstest.js"></script>
+  <script src="js/engines/cs.js"></script>
   <!-- UI texts, levels, badges -->
   <script src="js/i18n.js"></script>
   <!-- Capybara SVG + animated scenes -->
