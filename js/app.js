@@ -560,7 +560,7 @@ function feedback(t, A) {
   return `<div class="fb good"><div class="big">🎉 ${A.praise || ''} ${A.xp ? `<span class="xpfly">+${A.xp} XP</span>` : ''}</div>${sec(t).why ? `<div><b>${tr('why')}</b> ${sec(t).why}</div>` : ''}${t.t === 'bug' && sec(t).fix ? `<div style="margin-top:6px"><b>${tr('fixIs')}</b> <code>${esc(sec(t).fix.trim())}</code></div>` : ''}
 <div class="row-btns"><button class="btn pri" data-act="nexttask">${V.ti === stageTasks(course()[V.ci].lessons[V.li]).length - 1 ? tr('finish') : tr('next')}</button></div></div>`;
 }
-function keysBar(lang) { const k = lang === 'py' ? ['⇥', ':', '(', ')', '[', ']', '=', '"', "'", '.', ',', '_', '#', '@', 'self.', 'assert'] : ['⇥', '{', '}', '(', ')', ';', '[', ']', '=', '"', '.', ',', '<', '>', '::', 'Assert']; return `<div class="keys">${k.map(x => `<button data-key="${esc(x)}">${esc(x)}</button>`).join('')}</div>`; }
+function keysBar(lang) { const k = lang === 'py' ? ['⇥', ':', '(', ')', '[', ']', '=', '"', "'", '.', ',', '_', '#', '@', 'self.', 'assert'] : lang === 'java' ? ['⇥', '{', '}', '(', ')', ';', '[', ']', '=', '"', '.', ',', '<', '>', '->', '@Test', 'assert'] : ['⇥', '{', '}', '(', ')', ';', '[', ']', '=', '"', '.', ',', '<', '>', '::', 'Assert']; return `<div class="keys">${k.map(x => `<button data-key="${esc(x)}">${esc(x)}</button>`).join('')}</div>`; }
 function doneView(L) {
   const ts = stageTasks(L); const st = starsFor(ts, S.done), first = st.first, perfect = st.perfect;
   const secs = ts.reduce((a, t) => a + taskSec(t.id), 0);

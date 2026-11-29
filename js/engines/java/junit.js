@@ -292,7 +292,9 @@ function packages(files, units, infos) {
 function errOut(e, res, it) {
   CS.classify(e, res, it);
   if (e instanceof CsError) {
-    res.file = e.file || null; res.phase = 'compile'; res.msg = javacMsg(e); res.etype = 'javac';
+    res.file = e.file || null; res.phase = 'compile'; res.msg = javacMsg(e);
+    const m = res.msg;
+    res.etype = /';' expected/.test(m) ? 'J_semicolon' : /reached end of file/.test(m) ? 'J_eof' : /cannot find symbol/.test(m) ? 'J_symbol' : /package .* does not exist/.test(m) ? 'J_package' : /is not public|has private access/.test(m) ? 'J_public' : /lossy conversion/.test(m) ? 'J_lossy' : /incompatible types/.test(m) ? 'J_types' : /missing return/.test(m) ? 'J_return' : /might not have been initialized/.test(m) ? 'J_init' : /should be declared in a file named/.test(m) ? 'J_filename' : 'javac';
     res.err = `${res.file || 'Main.java'}:${e.line}: error: ${res.msg}`;
   } else if (e instanceof CsThrow) {
     res.file = e.file || (it && it.file) || null;
