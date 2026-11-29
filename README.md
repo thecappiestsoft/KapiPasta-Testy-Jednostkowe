@@ -4,10 +4,10 @@ Aplikacja do nauki **testów jednostkowych** z grywalizacją i kapibarą Kapi �
 
 | kurs | biblioteki testowe | wygląd IDE | stan |
 |---|---|---|---|
-| **Python** | `unittest` + `pytest` (prawdziwe, przez Pyodide) | PyCharm | ✅ 15 działów, 45 lekcji, 600 zadań |
-| **C#** | MSTest (emulacja na interpreterze KapiSharp, w przeglądarce) | Visual Studio | ✅ 15 działów, 45 lekcji, 600 zadań |
-| **Java** | JUnit 5 / Jupiter (emulacja na interpreterze KapiJava, w przeglądarce; zgodność sprawdzana prawdziwym javac + JVM) | IntelliJ IDEA | ✅ 15 działów, 45 lekcji, 600 zadań |
-| **C++** | do wyboru: Microsoft CppUnitTest albo GoogleTest (emulacja na interpreterze KapiC++, w przeglądarce; zgodność sprawdzana prawdziwym g++) | Visual Studio | ✅ 15 działów, 46 lekcji, 600 zadań (w obu wariantach) |
+| **Python** | `unittest` + `pytest` (prawdziwe, przez Pyodide) | PyCharm | ✅ 15 działów, 45 lekcji, 690 zadań |
+| **C#** | MSTest (emulacja na interpreterze KapiSharp, w przeglądarce) | Visual Studio | ✅ 15 działów, 45 lekcji, 690 zadań |
+| **Java** | JUnit 5 / Jupiter (emulacja na interpreterze KapiJava, w przeglądarce; zgodność sprawdzana prawdziwym javac + JVM) | IntelliJ IDEA | ✅ 15 działów, 45 lekcji, 690 zadań |
+| **C++** | do wyboru: Microsoft CppUnitTest albo GoogleTest (emulacja na interpreterze KapiC++, w przeglądarce; zgodność sprawdzana prawdziwym g++) | Visual Studio | ✅ 15 działów, 46 lekcji, 690 zadań (w obu wariantach) |
 
 Siostrzane aplikacje: **KapiPasta - Python**, **KapiPasta - C#**, **KapiPasta - Django**, **KapiPasta - React** (ta sama kapibara, ten sam system XP, odznak, ocen i panelu nauczyciela).
 
@@ -20,7 +20,7 @@ To statyczna strona: bez serwera, bez bazy i bez kroku budowania w przeglądarce
 ## Co jest w środku
 
 - **Etapy nauki:** 🌱 Odkrywca, 🚀 Praktyk, 🏆 Mistrz – uczeń widzi zadania do wybranego poziomu.
-- **40 zadań w każdym dziale:** 15 podstawowych + 15 średnich + 10 zaawansowanych (pilnuje tego `tools/build.js`). Z odsetka zrobionych zadań wychodzi **ocena działu 1–6**.
+- **46 zadań w każdym dziale:** 17 podstawowych + 17 średnich + 12 zaawansowanych (pilnuje tego `tools/build.js`). Z odsetka zrobionych zadań wychodzi **ocena działu 1–6**.
 - **Klimaty grywalizacji:** 🚒 Strażak, 📷 Fotograf, 🧑‍🏫 Nauczyciel – nazwy działów, poziomów, strój Kapi, dekoracje.
 - **Wygląd IDE zależny od języka:** Visual Studio (C#, C++), PyCharm (Python), IntelliJ IDEA (Java); jasny/ciemny motyw (przełącznik z samymi ikonami), PL | EN.
 - **Okno wyników testów jak w IDE:** w PyCharm/IntelliJ okno *Run* z drzewkiem testów („Tests passed: 4 of 5”), w Visual Studio *Eksplorator testów* – zielone ✔ i czerwone ✘ przebiegi, komunikaty asercji, plik i linia.
@@ -196,7 +196,7 @@ Build **uruchamia każdy przykład i każde zadanie** w obu językach i sprawdza
 - że po uzupełnieniu luk (także każdą alternatywną odpowiedzią) testy są zielone,
 - że błąd w zadaniu „znajdź błąd” występuje w podanym pliku i linii (albo – przy `noerr` – że testy są czerwone), a poprawka go usuwa,
 - że rozwiązanie wzorcowe zadania „napisz testy” przechodzi na dobrym kodzie i **zabija każdego mutanta**, a kod startowy – nie przechodzi,
-- że każdy dział ma dokładnie **15 / 15 / 10** zadań na poziomach 1 / 2 / 3.
+- że każdy dział ma dokładnie **17 / 17 / 12** zadań na poziomach 1 / 2 / 3.
 
 ### Pomocnicze funkcje (content/_common.js)
 
@@ -218,13 +218,16 @@ Teksty: `T('polski', 'English')` albo krótko `'«polski|English»'`. Kod w `` c
 | `PT(importy, [[nazwa, ciało, dekorator, parametry], …])` | (Python) plik testów pytest; zadanie z pytest: `PYT` (`{ fw: 'pytest' }`) |
 | `MST(nsAplikacji, Klasa, [[nazwa, ciało, atrybuty, parametry], …], { init, cleanup, fields, extra, ns, usings, noAttr })` | (C#) plik testów MSTest (`using`, `namespace …Tests`, `[TestClass]`, metody `[TestMethod]`) |
 | `NSC(ns, kod, usings)` | (C#) kod klasy w `namespace ns { … }` |
+| `CSADD(kod, składowa)` | (C#) dopisuje metodę na końcu (ostatniej) klasy z `NSC` – do zadań „dopisz metodę” |
+| `PYADD(kod, funkcja)` / `PYMETH(kod, metoda)` | (Python) dopisuje funkcję na końcu modułu / metodę na końcu klasy |
+| `MORE(idDziału, nrLekcji, [zadania])` | dopisuje zadania na końcu istniejącej lekcji (bez zmiany kolejności opublikowanych) |
 | `JT(pakiet, Klasa, [[nazwa, ciało, adnotacje, parametry], …], { init, cleanup, fields, extra, imports, pkg })` | (Java) plik testów JUnit 5 (`package`, importy, `@Test`, `@BeforeEach`…) |
 | `PK(pakiet, kod, { imports })` / `MAIN(pakiet, ciało)` | (Java) plik z pakietem i importami / klasa `Main` z `main` |
 | `UT(Klasa, [[nazwa, ciało, przed], …], { hdrs, fields, init, cleanup, extra, inc, std })` | (C++) plik testów: CppUnitTest (`TEST_CLASS`/`TEST_METHOD` w `namespace KapiTesty`) albo GoogleTest (`TEST`, a z polami/`init` – fixture i `TEST_F`); w ciele neutralne asercje `@EQ(a, b)`, `@EQM`, `@NEAR`, `@TRUE`, `@FALSE`, `@THROW(instr, typ)`, `@NOTHROW`, `@VEQ`, `@FAIL` |
 | `HDR(kod, { hdrs, inc })` / `CPPF(h, kod)` / `MAINC(ciało, { hdrs })` | (C++) nagłówek z `#pragma once` i dobranymi `#include` / plik .cpp / `main.cpp` aplikacji konsolowej |
 | `F2(ms, gt)`, `GTEST`, `A.EQ`… | (C++) wartość zależna od frameworka (kurs budowany jest dwa razy: `pl`/`en` i `pl_gtest`/`en_gtest`) |
 
-- **Nie zmieniaj kolejności opublikowanych zadań** – identyfikator zadania to `kurs:lekcja-indeks`, a postęp uczniów jest do niego przypięty. Nowe zadania dopisuj na końcu lekcji (pilnując 15/15/10 w dziale).
+- **Nie zmieniaj kolejności opublikowanych zadań** – identyfikator zadania to `kurs:lekcja-indeks`, a postęp uczniów jest do niego przypięty. Nowe zadania dopisuj na końcu lekcji (pilnując 17/17/12 w dziale). Zadania dopisywane później trafiają na koniec pliku działu w `MORE('idDziału', nrLekcji, [ … ])` – zadania praktyczne są w blokach `// zadania praktyczne`.
 - **Bez pytań o same kody błędów** – kody i komunikaty pojawiają się tylko w zadaniach „znajdź błąd” i w oknie wyników.
 
 ### Nowy kurs

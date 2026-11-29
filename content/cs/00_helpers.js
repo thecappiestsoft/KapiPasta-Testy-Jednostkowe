@@ -20,3 +20,5 @@ function MST(appNs, cls, tests, o = {}) {
   const head = (o.noAttr ? '' : '[TestClass]\n') + `${o.access === undefined ? 'public ' : o.access}class ${cls}`;
   return us.join('\n') + `\n\nnamespace ${ns}\n{\n` + ind(head + '\n{\n' + ind(parts.join('\n\n'), 4) + '\n}', 4) + '\n}\n';
 }
+// dopisuje składową na końcu (jedynej / ostatniej) klasy pliku NSC: member bez wcięcia
+const CSADD = (src, member) => { if (!/\n    }\n}\n$/.test(src)) throw new Error('CSADD: unexpected file end'); return src.replace(/\n    }\n}\n$/, '\n\n' + ind(member, 8) + '\n    }\n}\n'); };
