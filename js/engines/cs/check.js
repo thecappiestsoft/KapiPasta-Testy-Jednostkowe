@@ -115,7 +115,7 @@ function check(it) {
           const n = new Sc(sc);
           sec.labels.forEach(l => { if (l.pat) pat(l.pat, n); if (l.when) expr(l.when, n); });
           block(sec.body, n);
-          if (endR({ k: 'Block', stmts: sec.body })) {
+          if (!it.java && endR({ k: 'Block', stmts: sec.body })) {
             const lb = sec.labels[sec.labels.length - 1];
             const txt = lb.k === 'default' ? 'default:' : `case ${lb.text || ''}:`;
             if (k === s.sections.length - 1) err('CS8070', `Control cannot fall out of switch from final case label ('${txt}')`, lb);
@@ -143,7 +143,7 @@ function check(it) {
       case 'PatNot': pat(p.p, sc); return;
       case 'PatAnd': case 'PatOr': pat(p.a, sc); pat(p.b, sc); return;
       case 'PatRel': case 'PatConst': expr(p.e, sc); return;
-      case 'PatTypeOrConst': { const e = p.e; if (e.k === 'Name' && !isType(e.n)) expr(e, sc); else if (e.k === 'Member') expr(e, sc); return; }
+      case 'PatTypeOrConst': { const e = p.e; if (e.k === 'Name' && it.java && /^[A-Z][A-Z0-9_]*$/.test(e.n)) return; if (e.k === 'Name' && !isType(e.n)) expr(e, sc); else if (e.k === 'Member') expr(e, sc); return; }
     }
   }
   function expr(e, sc) {

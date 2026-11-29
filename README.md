@@ -6,7 +6,7 @@ Aplikacja do nauki **testów jednostkowych** z grywalizacją i kapibarą Kapi �
 |---|---|---|---|
 | **Python** | `unittest` + `pytest` (prawdziwe, przez Pyodide) | PyCharm | ✅ 15 działów, 45 lekcji, 600 zadań |
 | **C#** | MSTest (emulacja na interpreterze KapiSharp, w przeglądarce) | Visual Studio | ✅ 15 działów, 45 lekcji, 600 zadań |
-| **Java** | JUnit 5 | IntelliJ IDEA | 🚧 w przygotowaniu |
+| **Java** | JUnit 5 / Jupiter (emulacja na interpreterze KapiJava, w przeglądarce; zgodność sprawdzana prawdziwym javac + JVM) | IntelliJ IDEA | ✅ 15 działów, 45 lekcji, 600 zadań |
 | **C++** | do wyboru: Microsoft CppUnitTest albo GoogleTest | Visual Studio | 🚧 w przygotowaniu |
 
 Siostrzane aplikacje: **KapiPasta - Python**, **KapiPasta - C#**, **KapiPasta - Django**, **KapiPasta - React** (ta sama kapibara, ten sam system XP, odznak, ocen i panelu nauczyciela).
@@ -74,6 +74,26 @@ Kurs C# (MSTest) ma te same działy, z lekcjami dopasowanymi do Visual Studio:
 | 14 | `[DataTestMethod]` + `[DataRow]`, `[DynamicData]`, projekt tabeli przypadków, `DisplayName` |
 | 15 | `Metoda_Scenariusz_Wynik`, zrzuty przebiegu pozytywnego i negatywnego, zadanie egzaminacyjne (klasa `Trojkat`) od A do Z |
 
+Kurs Java (JUnit 5) – lekcje dopasowane do IntelliJ IDEA:
+
+| # | lekcje (Java) |
+|---|---|
+| 1 | projekt z JUnit 5 (`src/test/java`, Create New Test), pakiety + `import` + `public`, okno Run i komunikaty `expected: <…> but was: <…>` |
+| 2 | Arrange–Act–Assert, `@BeforeEach`/`@AfterEach`/`@BeforeAll`, jeden test – jedno zachowanie (`AssertionFailedError` to `Error`) |
+| 3 | `assertEquals`/`assertNotEquals` (komunikat ostatnim argumentem, `equals` vs `==`), `assertTrue`/`assertFalse`/`assertNull`/`assertInstanceOf`, delta dla `double` |
+| 4 | NWD/NWW (przepełnienie `int`), liczby pierwsze, doskonałe i sito (`List.of`), silnia (`long`, literał `L`) i Fibonacci |
+| 5 | `assertArrayEquals`, sortowanie kopii (`clone`) i w miejscu, quicksort i wyrocznia `Arrays.sort`, wyszukiwanie z wartownikiem i binarne |
+| 6 | PESEL (`charAt(i) - '0'`, `char`), siła hasła, e-mail |
+| 7 | klasy równoważności, progi ocen, progi kwotowe 99.99/100.00/100.01 z deltą |
+| 8 | listy (`assertEquals`, `assertIterableEquals`, niezmienne `List.of`), obiekty z `equals`/`hashCode`, `Map` i `Set` (`TreeMap`, `Map.of`) |
+| 9 | stan po konstruktorze (`assertAll`), `wplacSrodki`/`zwiekszLicznik`, `zmienHaslo` i blokada konta |
+| 10 | szyfr Cezara (`char` + `int`), samogłoski (polskie znaki), `StringBuilder`, palindromy |
+| 11 | `assertThrows`/`assertThrowsExactly`/`assertDoesNotThrow`, komunikat i stan po wyjątku, wyjątki standardowe (`NumberFormatException`, `IndexOutOfBoundsException`…) |
+| 12 | `LocalDate`/`Period` i data „dziś” jako parametr, lata przestępne (wyrocznia `isLeapYear`), dni robocze (`DayOfWeek`) |
+| 13 | własności losowania, ziarno `new Random(seed)` (ten sam ciąg co w JVM), interfejs + ręczny zastępnik (stub) |
+| 14 | `@ParameterizedTest` + `@ValueSource`, `@CsvSource` (`name = "{0} -> {1}"`), `@MethodSource` i tabela przypadków |
+| 15 | `metoda_scenariusz_wynik` i `@DisplayName`, `@Disabled`, zielone i czerwone przebiegi, zadanie egzaminacyjne od A do Z |
+
 ## Struktura projektu
 
 ```
@@ -87,6 +107,8 @@ js/
   engine.js                 ← silniki języków w przeglądarce (Python: Pyodide w Web Workerze; tryb ?kt=local)
   engines/cs.js             ← silnik C# w przeglądarce (ENG.cs → CS.mstest / CS.script)
   engines/cs/*.js           ← KapiSharp (lexer, parser, runtime, builtins, check – z KapiPasta-CS) + mstest.js (emulacja MSTest)
+  engines/java.js           ← silnik Javy w przeglądarce (ENG.java → CS.junit / CS.jscript)
+  engines/java/*.js         ← KapiJava: jtrans.js (Java → drzewo KapiSharp), jruntime.js (biblioteka standardowa Javy), junit.js (emulacja JUnit 5)
   teacher.js                ← panel nauczyciela (osobna tabela dla każdego kursu)
   i18n.js                   ← teksty interfejsu PL/EN, klimaty (WORDS), odznaki (BADGES)
   scenes.js                 ← kapibara Kapi i animowane sceny przykładów
@@ -100,10 +122,14 @@ content/
   py/01_konfiguracja.js … 15_dokumentacja.js
   cs/00_helpers.js          ← pomocnicze funkcje kursu C# (MST – plik testów MSTest, NSC – klasa w przestrzeni nazw)
   cs/01_konfiguracja.js … 15_dokumentacja.js
+  java/00_helpers.js        ← pomocnicze funkcje kursu Java (JT – plik testów JUnit 5, PK – plik z pakietem, MAIN – klasa Main; importy dobierane automatycznie)
+  java/01_konfiguracja.js … 15_dokumentacja.js
 tools/
   build.js                  ← sprawdza CAŁY kurs (PL i EN) prawdziwymi testami i zapisuje js/data/*.js
   pyserver.py               ← silnik Pythona dla build.js (protokół JSON-lines)
   cs.js                     ← ładuje KapiSharp + KapiMSTest w Node (te same pliki co w przeglądarce)
+  java.js                   ← ładuje KapiJava + KapiJUnit w Node
+  javacheck.js, junit-shim/ ← porównanie z prawdziwą Javą: javac + JVM w jednym procesie (KapiServer) i mały runner zgodny z JUnit 5 (KapiRunner)
   devserver.py              ← serwer deweloperski: pliki + /kt/<funkcja> (tryb ?kt=local bez Pyodide)
   bundle.js                 ← wersja jednoplikowa: dist/kapipasta-testy.html
 .github/workflows/verify.yml← CI: sprawdzenie kursu i aktualności js/data przy każdym pushu
@@ -166,11 +192,13 @@ Teksty: `T('polski', 'English')` albo krótko `'«polski|English»'`. Kod w `` c
 | `PT(importy, [[nazwa, ciało, dekorator, parametry], …])` | (Python) plik testów pytest; zadanie z pytest: `PYT` (`{ fw: 'pytest' }`) |
 | `MST(nsAplikacji, Klasa, [[nazwa, ciało, atrybuty, parametry], …], { init, cleanup, fields, extra, ns, usings, noAttr })` | (C#) plik testów MSTest (`using`, `namespace …Tests`, `[TestClass]`, metody `[TestMethod]`) |
 | `NSC(ns, kod, usings)` | (C#) kod klasy w `namespace ns { … }` |
+| `JT(pakiet, Klasa, [[nazwa, ciało, adnotacje, parametry], …], { init, cleanup, fields, extra, imports, pkg })` | (Java) plik testów JUnit 5 (`package`, importy, `@Test`, `@BeforeEach`…) |
+| `PK(pakiet, kod, { imports })` / `MAIN(pakiet, ciało)` | (Java) plik z pakietem i importami / klasa `Main` z `main` |
 
 - **Nie zmieniaj kolejności opublikowanych zadań** – identyfikator zadania to `kurs:lekcja-indeks`, a postęp uczniów jest do niego przypięty. Nowe zadania dopisuj na końcu lekcji (pilnując 15/15/10 w dziale).
 - **Bez pytań o same kody błędów** – kody i komunikaty pojawiają się tylko w zadaniach „znajdź błąd” i w oknie wyników.
 
-### Nowy kurs (Java, C++)
+### Nowy kurs (C++)
 
 1. Silnik języka w `js/engines/<kurs>.js`, rejestrowany jako `window.ENG.<kurs> = { state, onState, label, tests(files, fw), script(files, main, stdin) }` – wyniki w tym samym formacie co `python/kapitest.py`.
 2. Ten sam silnik dla `tools/build.js` (wpis w `ENGINES`).
@@ -186,6 +214,16 @@ Kod C# uruchamia się w przeglądarce (bez serwera i bez .NET) – interpreterem
 - **Wyniki:** test zaliczony, niezaliczony (asercja), błąd (wyjątek – „Test method … threw exception”), pominięty (`[Ignore]`, `Inconclusive`); plik i linia błędu.
 - **Dopisane do KapiSharp:** atrybuty w drzewie składni, pliki i przestrzenie nazw w węzłach, `params` w konstruktorach, `DateTime` bez stref czasowych (ten sam wynik na każdym komputerze) z operatorami `<`, `==`, `-`, `AddMonths`/`AddYears` przycinające dzień jak w .NET, `Parse`/`TryParse`/`IsLeapYear`/`DaysInMonth`, `Math.Round` dla `double` liczony jak w .NET.
 - **Ograniczenia:** liczby i daty formatowane są jak w kulturze niezmiennej (kropka dziesiętna); algorytm `Random(seed)` nie jest identyczny z .NET (kurs nie opiera się na konkretnych wylosowanych liczbach); brak `async`, refleksji i bibliotek NuGet (np. Moq – kurs uczy ręcznych zastępników).
+
+## Silnik Javy – KapiJava + KapiJUnit
+
+Kod Javy też działa w przeglądarce bez serwera. **KapiJava** tłumaczy tokeny Javy na drzewo składni KapiSharp (`js/engines/java/jtrans.js`: `package`/`import`, adnotacje, `extends`/`implements`, pętla `for (T x : …)`, lambdy `->`, varargs, `System.out`…) i uruchamia je w trybie Javy (`jruntime.js`): semantyka i biblioteka standardowa Javy – formatowanie liczb (`5.0`, `1.0E7`), `String`/`StringBuilder`, `ArrayList`/`HashMap` (kolejność jak w JDK)/`TreeMap`/`HashSet`/`List.of` (niezmienne), `Arrays`, `Collections`, `Math`, `Integer.parseInt`, `String.format`/`printf`, `Scanner(System.in)`, `java.util.Random` z identycznym algorytmem, `LocalDate`/`Period`/`DayOfWeek`, wyjątki Javy z komunikatami JDK (także „Cannot invoke … because … is null”) i ślad stosu, `switch` z fall-through, metody wirtualne bez `override`, dostęp pakietowy. Błędy kompilacji mają format javac (`Plik.java:12: error: ';' expected`).
+
+**KapiJUnit** (`junit.js`) emuluje JUnit 5: `@Test`, `@BeforeEach`/`@AfterEach`/`@BeforeAll`/`@AfterAll`, `@DisplayName`, `@Disabled`, `@ParameterizedTest` z `@ValueSource`/`@CsvSource`/`@MethodSource`, `Assertions.*` (`assertEquals` z deltą i komunikatem, `assertArrayEquals`, `assertIterableEquals`, `assertThrows` – zwraca wyjątek, `assertAll`…) z komunikatami jak w JUnit / IntelliJ.
+
+**Zgodność z prawdziwą Javą:** `node tools/build.js --only=java --javac` (wymaga JDK 17+) uruchamia każdy program, test, mutanta i poprawkę z kursu także prawdziwym `javac` + JVM i porównuje wyjścia, wyjątki, statusy testów i komunikaty. Cały kurs przechodzi bez różnic.
+
+**Ograniczenia:** brak klas anonimowych, rekordów, `switch` ze strzałkami, referencji do metod (`Integer::sum`), wielokrotnego `catch (A | B e)`, strumieni poza prostymi `filter`/`map`/`sum`; porównanie napisów przez `==` działa jak `equals` (kurs tego nie testuje).
 
 ## Postęp ucznia i panel nauczyciela
 

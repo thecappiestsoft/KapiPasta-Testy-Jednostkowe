@@ -169,8 +169,9 @@ class Interp {
     this.files = Object.assign(Object.create(null), opts.files || {});
     this.classes = new Map(); this.enums = new Map(); this.delegates = new Set(); this.statics = U.statics || [];
     this.host = opts.host || null;
-    this.line = 0;
+    this.line = 0; this.java = !!opts.java;
     CS.installBuiltins && CS.installBuiltins(this);
+    if (this.java && this.jinstall) this.jinstall();
     this.buildTypes();
   }
   err(code, msg, nd) { throw new CsError(code, msg, nd ? nd.line : this.line, nd ? nd.col : 0, (nd && nd.file) || this.file); }
@@ -202,12 +203,12 @@ class Interp {
     for (const C of all) {
       for (const m of C.decl.members) {
         m.cls = C;
-        const dup = (n, nd) => { if (C.fields.has(n) || C.props.has(n) || (C.methods.has(n) && nd.k !== 'Method')) this.err('CS0102', `The type '${C.name}' already contains a definition for '${n}'`, nd); };
+        const dup = (n, nd) => { if (C.fields.has(n) || C.props.has(n) || (C.methods.has(n) && nd.k !== 'Method' && !this.java)) this.err('CS0102', `The type '${C.name}' already contains a definition for '${n}'`, nd); };
         if (m.k === 'Field') { dup(m.name, m); C.fields.set(m.name, m); }
         else if (m.k === 'Prop') { dup(m.name, m); C.props.set(m.name, m); if (C.isIface) m.abstract = true; }
         else if (m.k === 'Method') {
           if (m.isOp) { (C.ops.get(m.name) || C.ops.set(m.name, []).get(m.name)).push(m); continue; }
-          if (C.fields.has(m.name) || C.props.has(m.name)) dup(m.name, m);
+          if ((C.fields.has(m.name) || C.props.has(m.name)) && !this.java) dup(m.name, m);
           if (m.name === C.name) this.err('CS0542', `'${C.name}': member names cannot be the same as their enclosing type`, m);
           m.abstract = m.mods.has('abstract') || (C.isIface && !m.body && !m.exprBody);
           m.virt = m.mods.has('virtual') || m.abstract || m.mods.has('override');
@@ -239,6 +240,16 @@ class Interp {
     for (const C of all) { let b = C.base; while (b) { if (b.hostBase) { C.hostBase = true; C.hostKind = b.name; break; } b = b.base; } }
     // cycle check
     for (const C of all) { let b = C.base, k = 0; while (b) { if (b === C || k++ > 50) this.err('CS0146', `Circular base type dependency involving '${C.name}'`, C.decl); b = b.base; } }
+    // Java: każda metoda instancji (poza private) jest wirtualna, a ta sama sygnatura w podklasie ją nadpisuje (bez słowa override)
+    if (this.java) for (const C of all) {
+      if (C.isIface) continue;
+      for (const [, list] of C.methods) for (const m of list) {
+        if (m.isStatic || m.access === 'private') continue;
+        let b = C.base, hit = false; while (b && !b.native) { const l = b.methods.get(m.name); if (l && l.some(x => !x.isStatic && x.access !== 'private' && sig(x) === sig(m))) { hit = true; break; } b = b.base; }
+        if (hit) m.mods.add('override'); else if (!m.abstract) m.mods.add('virtual');
+        m.virt = true;
+      }
+    }
     // override / abstract / interface checks
     for (const C of all) {
       if (C.isIface) continue;
@@ -349,6 +360,7 @@ class Interp {
     const fail = (kind) => {
       if (test) return NOPE;
       const from = this.typeOf(v), to = tname(t);
+      if (kind === 'null' && this.java) this.throwEx('NullReferenceException', null, nd);
       if (kind === 'null') this.err('CS0037', `Cannot convert null to '${to}' because it is a non-nullable value type`, nd);
       if (kind === 'lit') this.err('CS0664', `Literal of type double cannot be implicitly converted to type '${to}'; use an '${to === 'float' ? 'F' : 'M'}' suffix to create a literal of this type`, nd);
       if (kind === 'cast') this.throwEx('InvalidCastException', `Unable to cast object of type '${this.clrName(v)}' to type '${to}'.`, nd);
@@ -482,7 +494,9 @@ class Interp {
       return;
     }
     let main = null;
-    for (const [, C] of this.classes) { const l = C.methods.get('Main'); if (l) { const m = l.find(x => x.isStatic); if (m) { main = m; break; } else if (!main) main = l[0]; } }
+    const MAIN = this.java ? 'main' : 'Main';
+    for (const [, C] of this.classes) { const l = C.methods.get(MAIN); if (l) { const m = l.find(x => x.isStatic); if (m) { main = m; break; } else if (!main) main = l[0]; } }
+    if (!main && this.java) this.err('JAVA', 'no main method found: public static void main(String[] args)', { line: 1, col: 1 });
     if (!main) this.err('CS5001', 'Program does not contain a static \'Main\' method suitable for an entry point', { line: 1, col: 1 });
     if (!main.isStatic) this.err('CS5001', 'Program does not contain a static \'Main\' method suitable for an entry point', main);
     this.ensureStatic(main.cls);
@@ -576,7 +590,7 @@ class Interp {
       }
       case 'Foreach': {
         const coll = this.ev(s.coll, fr);
-        if (coll === null) this.throwEx('NullReferenceException', 'Object reference not set to an instance of an object.', s.coll);
+        if (coll === null) this.throwEx('NullReferenceException', this.java ? this.jnpe('iter', s.coll, fr) : 'Object reference not set to an instance of an object.', s.coll);
         const isVar = s.type.n === 'var'; if (!isVar) this.resolveType(s.type, s);
         const it = this.iter(coll, s.coll);
         const prev = fr.sc;
@@ -612,6 +626,8 @@ class Interp {
         try {
           this.hoist(sec.body, fr, fr.sc);
           for (const st of sec.body) { const c = this.exec(st, fr); if (c === BRK) return; if (c) return c; }
+          // Java: brak break -> wykonanie przechodzi do następnej sekcji (fall-through)
+          if (this.java) for (let q = target + 1; q < s.sections.length; q++) { this.hoist(s.sections[q].body, fr, fr.sc); for (const st of s.sections[q].body) { const c = this.exec(st, fr); if (c === BRK) return; if (c) return c; } }
         } finally { fr.sc = prev; }
         return;
       }
@@ -626,7 +642,7 @@ class Interp {
         if (!s.e) { if (!fr.catching) this.err('CS0156', 'A throw statement with no arguments is not allowed outside of a catch clause', s); throw fr.catching; }
         const ex = this.ev(s.e, fr);
         if (ex === null) this.throwEx('NullReferenceException', 'Object reference not set to an instance of an object.', s);
-        if (!(ex instanceof Obj) || !this.isSub(ex.cls, this.nativeClass('Exception'))) this.err('CS0155', 'The type caught or thrown must be derived from System.Exception', s.e);
+        if (!(ex instanceof Obj) || !this.isSub(ex.cls, this.nativeClass(this.java ? 'Throwable' : 'Exception'))) this.err('CS0155', 'The type caught or thrown must be derived from System.Exception', s.e);
         throw new CsThrow(ex, s.line);
       }
       case 'Try': {
@@ -712,6 +728,8 @@ class Interp {
 
   /* ===== patterns ===== */
   match(v, p, fr, decl) {
+    // Java: case CZERWONY: – stała wyliczenia bez nazwy typu
+    if (this.java && v instanceof EnumVal && (p.k === 'PatTypeOrConst' || p.k === 'PatConst') && p.e && p.e.k === 'Name' && v.e.byName.has(p.e.n)) return v.e.byName.get(p.e.n) === v.v;
     switch (p.k) {
       case 'PatAny': return true;
       case 'PatVar': fr.sc.v.set(p.name, { t: this.typeDesc(v), v }); return true;
@@ -938,6 +956,11 @@ class Interp {
   }
   canAccess(m, fr) {
     const a = m.access;
+    // Java: dostęp pakietowy (bez modyfikatora) i protected – tylko ten sam pakiet albo podklasa
+    if (this.java && a === 'internal' && fr && fr.cls && m.cls && fr.cls.decl && m.cls.decl && (fr.cls.decl.ns || '') !== (m.cls.decl.ns || '') && !this.isSub(fr.cls, m.cls)) {
+      const what = m.k === 'Method' ? `${m.name}(${(m.params || []).map(p => CS.javaType ? CS.javaType(p.type) : tname(p.type)).join(',')})` : m.name;
+      this.err('JAVA', `${what} is not public in ${m.cls.name}; cannot be accessed from outside package`);
+    }
     if (a === 'public' || a === 'internal' || !a) return true;
     if (!fr.cls) return false;
     if (a === 'private') { let c = fr.cls; while (c) { if (c === m.cls) return true; c = c.outerCls; } return fr.cls === m.cls || (fr.cls.decl && m.cls.decl && this.isNested(fr.cls, m.cls)); }
@@ -973,7 +996,7 @@ class Interp {
     if (o instanceof TypeVal) return this.getStaticMember(o.ty.n, n, e, fr);
     if (n === 'HasValue' && (o === null || o instanceof N || typeof o === 'boolean' || o instanceof EnumVal || (o instanceof Obj && o.cls.isStruct))) return o !== null && o !== undefined;
     if (n === 'Value' && (o === null || o instanceof N || typeof o === 'boolean' || o instanceof EnumVal)) { if (o === null) this.throwEx('InvalidOperationException', 'Nullable object must have a value.', e); return o; }
-    if (o === null || o === undefined) this.throwEx('NullReferenceException', 'Object reference not set to an instance of an object.', e);
+    if (o === null || o === undefined) this.throwEx('NullReferenceException', this.java ? this.jnpe(n === 'length' ? 'alen' : 'field', e, fr) : 'Object reference not set to an instance of an object.', e);
     if (o instanceof Obj && !o.cls.native) {
       const C = (T && T.base) ? T.sc : o.cls;
       const f = this.findField(C, n);
@@ -1055,7 +1078,7 @@ class Interp {
       const args = this.evArgs(e.args, fr);
       if (o instanceof TypeVal) return this.callStatic(o.ty.n, fn.n, args, fn, fr, false, fn.targs);
       if (o instanceof NS) this.err('CS0234', `The type or namespace name '${fn.n}' does not exist in the namespace '${o.n}' (are you missing an assembly reference?)`, fn);
-      if (o === null || o === undefined) this.throwEx('NullReferenceException', 'Object reference not set to an instance of an object.', fn);
+      if (o === null || o === undefined) this.throwEx('NullReferenceException', this.java ? this.jnpe('invoke', fn, fr, args) : 'Object reference not set to an instance of an object.', fn);
       return this.callMethod(o, fn.n, args, fn, fr, T);
     }
     // calling an expression result (delegate)
@@ -1189,6 +1212,12 @@ class Interp {
       return r;
     } catch (e) {
       if (isStackErr(e)) throw new StackOverflow(nd ? nd.line : this.line);
+      // Java: ślad stosu (at Klasa.metoda(Plik.java:linia))
+      if (this.java && e instanceof CsThrow && m.cls) {
+        if (!e.trace) e.trace = [];
+        if (e.trace.length < 12) e.trace.push({ cls: (m.cls.decl && m.cls.decl.ns ? m.cls.decl.ns + '.' : '') + m.cls.name, m: m.name, file: e.trace.length ? e.pfile : e.file, line: e.trace.length ? e.pline : e.line });
+        e.pline = nd ? nd.line : null; e.pfile = (nd && nd.file) || e.pfile;
+      }
       throw e;
     } finally { this.depth--; this.line = saveLine; }
   }
@@ -1282,6 +1311,11 @@ class Interp {
       return new Arr(el, vals.map(v => this.conv(v, el, false, e)));
     }
     this.resolveType(el, e);
+    if (e.jsizes) {
+      const dims = [e.sizes[0]].concat(e.jsizes).map(s => { const v = this.ev(s, fr); const n = num(v); if (n < 0) this.throwEx('OverflowException', 'Arithmetic operation resulted in an overflow.', s); return n; });
+      const build = (t, k) => { const a = []; for (let q = 0; q < dims[k]; q++) a.push(k + 1 < dims.length ? build(t.el, k + 1) : this.defaultOf(t.el)); return new Arr(t.el, a); };
+      return build({ el }, 0);
+    }
     if (e.sizes.length) {
       const dims = e.sizes.map(s => { const v = this.ev(s, fr); if (!(v instanceof N) || !INTS.has(v.t)) this.err('CS0029', `Cannot implicitly convert type '${this.typeOf(v)}' to 'int'`, s); const n = num(v); if (n < 0) this.throwEx('OverflowException', 'Arithmetic operation resulted in an overflow.', s); return n; });
       const total = dims.reduce((a, b) => a * b, 1);
@@ -1312,16 +1346,16 @@ class Interp {
   }
   idxNum(v, nd) { if (v && v.fromEnd !== undefined) return v; if (!(v instanceof N) || !INTS.has(v.t) || BIG.has(v.t)) { if (v instanceof N && BIG.has(v.t)) return Number(v.v); this.err('CS0029', `Cannot implicitly convert type '${this.typeOf(v)}' to 'int'`, nd); } return v.v; }
   indexRef(o, ix, nd, fr) {
-    if (o === null || o === undefined) this.throwEx('NullReferenceException', 'Object reference not set to an instance of an object.', nd);
+    if (o === null || o === undefined) this.throwEx('NullReferenceException', this.java ? this.jnpe('aload', nd, fr) : 'Object reference not set to an instance of an object.', nd);
     if (o instanceof Arr) {
       if (ix.length !== o.dims.length) this.err('CS0022', `Wrong number of indices inside []; expected ${o.dims.length}`, nd);
       let off = 0;
-      for (let d = 0; d < ix.length; d++) { let k = this.idxNum(ix[d], nd); if (k && k.fromEnd !== undefined) k = o.dims[d] - k.fromEnd; if (k < 0 || k >= o.dims[d]) this.throwEx('IndexOutOfRangeException', 'Index was outside the bounds of the array.', nd); off = off * o.dims[d] + k; }
+      for (let d = 0; d < ix.length; d++) { let k = this.idxNum(ix[d], nd); if (k && k.fromEnd !== undefined) k = o.dims[d] - k.fromEnd; if (k < 0 || k >= o.dims[d]) this.throwEx('IndexOutOfRangeException', 'Index was outside the bounds of the array.', nd, { index: k, length: o.dims[d] }); off = off * o.dims[d] + k; }
       return new Ref(() => o.a[off], v => { o.a[off] = this.cloneV(this.conv(v, o.el, false, nd)); }, o.el);
     }
     if (typeof o === 'string') {
       let k = this.idxNum(ix[0], nd); if (k && k.fromEnd !== undefined) k = o.length - k.fromEnd;
-      return new Ref(() => { if (k < 0 || k >= o.length) this.throwEx('IndexOutOfRangeException', 'Index was outside the bounds of the array.', nd); return mk('char', o.charCodeAt(k)); }, () => this.err('CS0200', 'Property or indexer \'string.this[int]\' cannot be assigned to -- it is read only', nd), { n: 'char' });
+      return new Ref(() => { if (k < 0 || k >= o.length) this.throwEx('IndexOutOfRangeException', 'Index was outside the bounds of the array.', nd, { index: k, length: o.length, str: true }); return mk('char', o.charCodeAt(k)); }, () => this.err('CS0200', 'Property or indexer \'string.this[int]\' cannot be assigned to -- it is read only', nd), { n: 'char' });
     }
     if (o instanceof Coll) return this.collIndexRef(o, ix, nd);
     if (o && o.__host && o.__index) return o.__index(ix);

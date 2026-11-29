@@ -21,7 +21,9 @@ const OPS = ['>>=', '<<=', '??=', '...', '=>', '==', '!=', '<=', '>=', '&&', '||
 
 const ID_START = /[\p{L}_]/u, ID_PART = /[\p{L}\p{N}_]/u;
 
-function lex(src, lineOff = 0, colOff = 0) {
+// L = { kw, ops, java } – tryb Javy (KapiJava): bez $"…"/@"…", '@' to adnotacja, '->' to lambda
+function lex(src, lineOff = 0, colOff = 0, L) {
+  const JAVA = !!(L && L.java); const KW = (L && L.kw) || KEYWORDS; const OPL = (L && L.ops) || OPS;
   const toks = [];
   let i = 0, line = 1 + lineOff, col = 1 + colOff, ls = 0;
   const n = src.length;
@@ -41,10 +43,10 @@ function lex(src, lineOff = 0, colOff = 0) {
       adv(2); continue;
     }
     // preprocessor (#region, #nullable ...) – ignore the whole line
-    if (ch === '#' && (toks.length === 0 || toks[toks.length - 1].eline < line)) { while (i < n && src[i] !== '\n') adv(1); continue; }
+    if (!JAVA && ch === '#' && (toks.length === 0 || toks[toks.length - 1].eline < line)) { while (i < n && src[i] !== '\n') adv(1); continue; }
     const l = line, c = col;
     // strings: $"..", @"..", $@"..", @$"..", ".."
-    if (ch === '"' || ((ch === '$' || ch === '@') && (src[i + 1] === '"' || ((src[i + 1] === '$' || src[i + 1] === '@') && src[i + 2] === '"' && src[i + 1] !== ch)))) {
+    if (ch === '"' || (!JAVA && (ch === '$' || ch === '@') && (src[i + 1] === '"' || ((src[i + 1] === '$' || src[i + 1] === '@') && src[i + 2] === '"' && src[i + 1] !== ch)))) {
       let interp = false, verb = false;
       while (src[i] !== '"') { if (src[i] === '$') interp = true; if (src[i] === '@') verb = true; adv(1); }
       adv(1); // opening quote
@@ -115,7 +117,7 @@ function lex(src, lineOff = 0, colOff = 0) {
       let scale = 0;
       if (src[i] === '.' && /[0-9]/.test(src[i + 1] || '')) { real = true; s += '.'; adv(1); while (/[0-9_]/.test(src[i] || '')) { s += src[i]; scale++; adv(1); } }
       if (src[i] === 'e' || src[i] === 'E') { real = true; s += 'e'; adv(1); if (src[i] === '+' || src[i] === '-') { s += src[i]; adv(1); } while (/[0-9]/.test(src[i] || '')) { s += src[i]; adv(1); } }
-      let suf = ''; while (/[fFdDmMuUlL]/.test(src[i] || '')) { suf += src[i].toLowerCase(); adv(1); }
+      let suf = ''; while ((JAVA ? /[fFdDlL]/ : /[fFdDmMuUlL]/).test(src[i] || '')) { suf += src[i].toLowerCase(); adv(1); }
       if (ID_PART.test(src[i] || '')) err('CS1013', 'Invalid number', l, c);
       const clean = s.replace(/_/g, '');
       if (suf === 'f') kind = 'float'; else if (suf === 'd') kind = 'double'; else if (suf === 'm') kind = 'decimal';
@@ -131,14 +133,14 @@ function lex(src, lineOff = 0, colOff = 0) {
       push('num', { v, k: kind, scale, raw: s + suf }, l, c); continue;
     }
     // identifiers / keywords (also @verbatim identifiers)
-    if (ID_START.test(ch) || (ch === '@' && ID_START.test(src[i + 1] || ''))) {
+    if (ID_START.test(ch) || (!JAVA && ch === '@' && ID_START.test(src[i + 1] || ''))) {
       let s = ''; const verbatim = ch === '@'; if (verbatim) adv(1);
       while (i < n && ID_PART.test(src[i])) { s += src[i]; adv(1); }
-      push(!verbatim && KEYWORDS.has(s) ? 'kw' : 'id', s, l, c); continue;
+      push(!verbatim && KW.has(s) ? 'kw' : 'id', s, l, c); continue;
     }
     // operators
     let op = null;
-    for (const o of OPS) if (src.startsWith(o, i)) { op = o; break; }
+    for (const o of OPL) if (src.startsWith(o, i)) { op = o; break; }
     if (!op) err('CS1056', `Unexpected character '${ch}'`, l, c);
     adv(op.length); push('op', op, l, c);
   }
@@ -156,4 +158,5 @@ function lex(src, lineOff = 0, colOff = 0) {
   }
 }
 CS.lex = lex;
+CS.LEX_OPS = OPS;
 })(typeof window !== 'undefined' ? window : globalThis);
