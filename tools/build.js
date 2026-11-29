@@ -92,7 +92,7 @@ const COURSES = ['cpp', 'cs', 'py', 'java'];
 const T = (pl, en) => ({ __t: 1, pl, en: en === undefined ? pl : en });
 function load(cid, fw) {
   const CHS = [];
-  const sandbox = { CH: ch => CHS.push(ch), T, FW: fw || null, c: (s, ...v) => String.raw(s, ...v).replace(/\\`/g, '`').replace(/\\\$\{/g, '${'), console };
+  const sandbox = { CH: ch => CHS.push(ch), MORE: (id, li, tasks) => { const ch = CHS.find(c => c.id === id); if (!ch || !ch.lessons[li]) throw new Error(`MORE: no lesson ${id}[${li}]`); ch.lessons[li].tasks.push(...tasks); }, T, FW: fw || null, c: (s, ...v) => String.raw(s, ...v).replace(/\\`/g, '`').replace(/\\\$\{/g, '${'), console };
   const files = [path.join(ROOT, 'content', '_common.js')].concat(fs.readdirSync(path.join(ROOT, 'content', cid)).filter(f => f.endsWith('.js')).sort().map(f => path.join(ROOT, 'content', cid, f)));
   const src = files.map(f => fs.readFileSync(f, 'utf8') + '\n').join('\n');
   vm.runInNewContext(src, sandbox, { filename: `content/${cid}/*.js` });
@@ -260,7 +260,7 @@ const pooled = data => {
     curCourse = cid + (fw ? '/' + fw : ''); lang = 'pl';
     let base = load(cid, fw);
     if (onlyCh) base = base.filter(c => onlyCh.split(',').includes(c.id) || onlyCh.split(',').includes(String(base.indexOf(c) + 1).padStart(2, '0')));
-    const PER_LEVEL = [15, 15, 10];
+    const PER_LEVEL = [17, 17, 12];
     for (const ch of base) { const c = [0, 0, 0]; ch.lessons.forEach(L => { L.ex = L.ex || []; L.tasks.forEach(t => c[t.l - 1]++); }); if (c.join() !== PER_LEVEL.join()) problems.push(`[${curCourse}] ${ch.id}: tasks per level ${c.join('/')} (expected ${PER_LEVEL.join('/')})`); }
     const E = ENGINES[cid](fw); const res = {};
     for (const lg of ['pl', 'en']) {

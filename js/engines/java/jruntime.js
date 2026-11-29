@@ -602,10 +602,10 @@ P.jstatic = function (tn, n, a, nd, fr, targs) {
     case 'int': case 'long': case 'short':
       switch (n) {
         case 'parseInt': case 'valueOf': case 'parseLong': {
-          const s = A(0); if (s instanceof N) return mk(tn, num(s)); if (s === null) nf(null);
+          const s = A(0); if (s instanceof N) { const r = mk(tn, num(s)); if (n === 'valueOf') r.boxed = true; return r; } if (s === null) nf(null);
           if (!/^[+-]?\d+$/.test(s)) nf(s);
           const b = BigInt(s); if (n !== 'parseLong' && tn === 'int' && (b > 2147483647n || b < -2147483648n)) nf(s);
-          return tn === 'long' || n === 'parseLong' ? mk('long', b) : I(Number(b));
+          if (tn === 'long' || n === 'parseLong') return mk('long', b); const r = I(Number(b)); if (n === 'valueOf') { const q = mk('int', num(r)); q.boxed = true; return q; } return r;
         }
         case 'toString': return this.jstr(A(0));
         case 'compare': return I(Math.sign(d(0) - d(1)));

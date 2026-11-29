@@ -214,3 +214,34 @@ ${EXAM('for the documentation you take a screenshot of Test Explorer with the re
     },
   ],
 });
+
+// zadania praktyczne (dopisane na końcu lekcji – kolejność opublikowanych zadań bez zmian)
+const KMS = (tests, o) => MST('KalkulatorApp', 'KalkulatorTests', tests, o);
+const CENNIK_CS = NSC('Sklep', c`public static class Cennik
+{
+    public static decimal CenaBrutto(decimal netto)
+    {
+        return netto * 1.23m;
+    }
+}`);
+MORE('konfig', 0, [
+  TESTS(1, T('Napisz test metody <code>Dodaj</code>: 7 + 8 ma dać 15.', 'Write a test of <code>Dodaj</code>: 7 + 8 must give 15.'), { 'Kalkulator.cs': KALK }, 'KalkulatorTests.cs', KMS([['Dodaj_7i8_Zwraca15', '']]),
+    KMS([['Dodaj_7i8_Zwraca15', 'var k = new Kalkulator();\nAssert.AreEqual(15, k.Dodaj(7, 8));']]),
+    [[T('odejmowanie zamiast dodawania', 'subtraction instead of addition'), 'return a + b;', 'return a - b;'], [T('mnożenie zamiast dodawania', 'multiplication instead of addition'), 'return a + b;', 'return a * b;'], [T('wynik o 1 za duży', 'the result 1 too big'), 'return a + b;', 'return a + b + 1;']],
+    T('Utwórz obiekt <code>new Kalkulator()</code> i sprawdź <code>Assert.AreEqual(15, k.Dodaj(7, 8));</code>', 'Create <code>new Kalkulator()</code> and check <code>Assert.AreEqual(15, k.Dodaj(7, 8));</code>')),
+  TESTS(2, T('Napisz dwa testy <code>Pomnoz</code>: liczba ujemna (−3 × 4 = −12) i zero (0 × 9 = 0).', 'Write two tests of <code>Pomnoz</code>: a negative number (−3 × 4 = −12) and zero (0 × 9 = 0).'), { 'Kalkulator.cs': KALK }, 'KalkulatorTests.cs', KMS([['Pomnoz_Ujemna', ''], ['Pomnoz_Zero', '']]),
+    KMS([['Pomnoz_Ujemna', 'Assert.AreEqual(-12, new Kalkulator().Pomnoz(-3, 4));'], ['Pomnoz_Zero', 'Assert.AreEqual(0, new Kalkulator().Pomnoz(0, 9));']]),
+    [[T('gubi znak minus', 'loses the minus sign'), 'return a * b;', 'return Math.Abs(a * b);'], [T('zero zwraca drugi czynnik', 'zero returns the other factor'), 'return a * b;', 'return a == 0 ? b : a * b;']],
+    T('Jeden test dla liczby ujemnej, drugi dla zera – każdy wykrywa inny błąd.', 'One test for a negative number, another for zero – each catches a different bug.'), { min: 2 }),
+]);
+MORE('konfig', 1, [
+  IMPL(1, T('Testy są gotowe. Dopisz w klasie <code>Kalkulator</code> metodę <code>public int Szescian(int x)</code> – x do potęgi 3.', 'The tests are ready. Add <code>public int Szescian(int x)</code> to the <code>Kalkulator</code> class – x to the power of 3.'), { 'KalkulatorTests.cs': KMS([['Szescian_2_Zwraca8', 'Assert.AreEqual(8, new Kalkulator().Szescian(2));'], ['Szescian_Minus3_ZwracaMinus27', 'Assert.AreEqual(-27, new Kalkulator().Szescian(-3));'], ['Szescian_0_Zwraca0', 'Assert.AreEqual(0, new Kalkulator().Szescian(0));']]) }, 'Kalkulator.cs', CSADD(KALK, '// TODO: public int Szescian(int x)'), CSADD(KALK, 'public int Szescian(int x)\n{\n    return x * x * x;\n}'), T('<code>return x * x * x;</code> – dla liczby ujemnej wynik też jest ujemny.', '<code>return x * x * x;</code> – for a negative number the result is negative too.')),
+  IMPL(3, T('Testy są gotowe. Dopisz w klasie <code>Kalkulator</code> metodę <code>public bool CzyPodzielna(int a, int b)</code>: czy a dzieli się przez b bez reszty. Dla b = 0 ma zwrócić false (bez wyjątku).', 'The tests are ready. Add <code>public bool CzyPodzielna(int a, int b)</code> to the <code>Kalkulator</code> class: whether a divides by b without a remainder. For b = 0 it must return false (without an exception).'), { 'KalkulatorTests.cs': KMS([['CzyPodzielna_10i5_True', 'Assert.IsTrue(new Kalkulator().CzyPodzielna(10, 5));'], ['CzyPodzielna_10i3_False', 'Assert.IsFalse(new Kalkulator().CzyPodzielna(10, 3));'], ['CzyPodzielna_0i4_True', 'Assert.IsTrue(new Kalkulator().CzyPodzielna(0, 4));'], ['CzyPodzielna_7i0_False', 'Assert.IsFalse(new Kalkulator().CzyPodzielna(7, 0));']]) }, 'Kalkulator.cs', CSADD(KALK, '// TODO: public bool CzyPodzielna(int a, int b)'), CSADD(KALK, 'public bool CzyPodzielna(int a, int b)\n{\n    if (b == 0)\n    {\n        return false;\n    }\n    return a % b == 0;\n}'), T('Najpierw sprawdź <code>b == 0</code> (reszta z dzielenia przez zero to <code>DivideByZeroException</code>), potem <code>return a % b == 0;</code>', 'First check <code>b == 0</code> (the remainder of division by zero is a <code>DivideByZeroException</code>), then <code>return a % b == 0;</code>')),
+]);
+MORE('konfig', 2, [
+  TESTS(2, T('Napisz test <code>Cennik.CenaBrutto</code>: 200 zł netto to 246 zł brutto (typ <code>decimal</code>: <code>200m</code>, <code>246m</code>).', 'Write a test of <code>Cennik.CenaBrutto</code>: 200 zł net is 246 zł gross (the <code>decimal</code> type: <code>200m</code>, <code>246m</code>).'), { 'Cennik.cs': CENNIK_CS }, 'CennikTests.cs', MST('Sklep', 'CennikTests', [['CenaBrutto_200_Zwraca246', '']]),
+    MST('Sklep', 'CennikTests', [['CenaBrutto_200_Zwraca246', 'Assert.AreEqual(246m, Cennik.CenaBrutto(200m));']]),
+    [[T('VAT 22%', 'VAT 22%'), 'netto * 1.23m', 'netto * 1.22m'], [T('dodaje 23 zł zamiast 23%', 'adds 23 zł instead of 23%'), 'netto * 1.23m', 'netto + 23m'], [T('zwraca sam podatek', 'returns only the tax'), 'netto * 1.23m', 'netto * 0.23m']],
+    T('Kwoty w <code>decimal</code> są dokładne – wystarczy <code>Assert.AreEqual(246m, Cennik.CenaBrutto(200m));</code> bez delty.', 'Amounts in <code>decimal</code> are exact – <code>Assert.AreEqual(246m, Cennik.CenaBrutto(200m));</code> is enough, without a delta.')),
+  IMPL(3, T('Program wypisuje wynik w <code>Program.cs</code>, więc trudno go testować. Dopisz w klasie <code>Kalkulator</code> metodę <code>public string Opis(int a, int b)</code>, która zwraca tekst w postaci <code>2 + 3 = 5</code> – program tylko go wypisze.', 'The program prints the result in <code>Program.cs</code>, so it is hard to test. Add <code>public string Opis(int a, int b)</code> to the <code>Kalkulator</code> class, which returns text like <code>2 + 3 = 5</code> – the program will only print it.'), { 'KalkulatorTests.cs': KMS([['Opis_2i3', 'Assert.AreEqual("2 + 3 = 5", new Kalkulator().Opis(2, 3));'], ['Opis_Minus1i1', 'Assert.AreEqual("-1 + 1 = 0", new Kalkulator().Opis(-1, 1));']]) }, 'Kalkulator.cs', CSADD(KALK, '// TODO: public string Opis(int a, int b)'), CSADD(KALK, 'public string Opis(int a, int b)\n{\n    return $"{a} + {b} = {Dodaj(a, b)}";\n}'), T('Interpolacja napisu: <code>$"{a} + {b} = {Dodaj(a, b)}"</code>.', 'String interpolation: <code>$"{a} + {b} = {Dodaj(a, b)}"</code>.')),
+]);

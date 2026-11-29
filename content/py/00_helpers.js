@@ -19,3 +19,6 @@ function PT(imports, tests) {
   return s;
 }
 const PYT = { fw: 'pytest' };
+// dopisanie funkcji na końcu modułu / metody na końcu (ostatniej) klasy
+const PYADD = (src, code) => src.replace(/\n*$/, '\n') + '\n\n' + code.replace(/\n*$/, '\n');
+const PYMETH = (src, code) => src.replace(/\n*$/, '\n') + '\n' + ind(code.replace(/\n*$/, ''), 4) + '\n';
