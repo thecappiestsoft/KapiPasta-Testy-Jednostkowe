@@ -651,6 +651,7 @@ P.jstatic = function (tn, n, a, nd, fr, targs) {
         case 'asList': { const items = a.length === 1 && A(0) instanceof Arr ? A(0).a : a; return Object.assign(this.jlist(items.slice()), { fixed: true }); }
         case 'stream': return this.jlist(A(0).a.slice());
         case 'deepToString': return this.jstr(A(0));
+        case 'binarySearch': { const L = A(0).a; let lo = 0, hi = L.length - 1; while (lo <= hi) { const mid = (lo + hi) >>> 1; const c = this.jcmp(L[mid], A(1)); if (c < 0) lo = mid + 1; else if (c > 0) hi = mid - 1; else return I(mid); } return I(-(lo + 1)); }
       }
       break;
     case 'Collections':

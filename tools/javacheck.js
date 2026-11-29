@@ -8,9 +8,13 @@ function start() {
   fs.mkdirSync(out, { recursive: true });
   const r = cp.spawnSync('javac', ['-encoding', 'UTF-8', '-d', out].concat(srcs(SHIM)), { encoding: 'utf8' });
   if (r.status !== 0) throw new Error('javac (shim) failed: ' + r.stderr);
-  const srv = cp.spawn('java', ['-Xss8m', '-cp', out, 'KapiServer'], { stdio: ['pipe', 'pipe', 'ignore'] });
-  let buf = '', lines = []; const q = [];
-  srv.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); if (l === 'END') { const w = q.shift(); const c = lines.join('\n'); lines = []; if (w) w(parse(c)); } else lines.push(l); } });
+  let srv, buf = '', lines = [], q = [];
+  const spawn = () => {
+    srv = cp.spawn('java', ['-Xss8m', '-cp', out, 'KapiServer'], { stdio: ['pipe', 'pipe', 'ignore'] });
+    buf = ''; lines = [];
+    srv.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); if (l === 'END') { const w = q.shift(); const c = lines.join('\n'); lines = []; if (w) w(parse(c)); } else lines.push(l); } });
+  };
+  spawn();
   const b64 = s => Buffer.from(s, 'utf8').toString('base64'), un = s => Buffer.from(s || '', 'base64').toString('utf8');
   function parse(chunk) {
     const r = {};
@@ -20,7 +24,10 @@ function start() {
   }
   return {
     run(files, mode, mainCls, stdin) {
-      return new Promise(res => {
+      return new Promise(res0 => {
+        // nieskończona pętla w prawdziwej JVM: po 8 s zabijamy proces i startujemy nowy
+        const timer = setTimeout(() => { const i = q.indexOf(res); if (i >= 0) q.splice(i, 1); srv.kill('SIGKILL'); q.length = 0; spawn(); res0({ timeout: true, tests: [], out: '' }); }, 8000);
+        const res = r => { clearTimeout(timer); res0(r); };
         q.push(res);
         let s = ''; for (const [n, c] of Object.entries(files)) if (n.endsWith('.java')) s += `FILE ${n} ${b64(c)}\n`;
         let mc = '-';
@@ -31,10 +38,11 @@ function start() {
     close() { srv.stdin.end(); },
   };
 }
-const normMsg = s => String(s || '').replace(/@[0-9a-f]+</g, '@<');
+const normMsg = s => String(s || '').replace(/@[0-9a-f]+/g, '@');
 // porównanie wyników; zwraca listę różnic (tekst)
 function diffTests(kapi, real) {
   const d = [];
+  if (real.timeout) { if (!kapi.timeout && !(kapi.tests || []).some(t => /Timeout/.test(t.etype || ''))) d.push('real JVM timed out (8 s) but KapiJava finished'); return d; }
   if (real.compile !== undefined) { if (!kapi.err) d.push('javac error but KapiJava compiled: ' + real.compile.split('\n')[0]); else if (!sameCompile(kapi, real)) d.push(`compile error differs: kapi "${kapi.err.split('\n')[0]}" vs javac "${real.compile.split('\n')[0]}"`); return d; }
   if (kapi.err) { d.push('KapiJava error but javac compiled: ' + kapi.err.split('\n')[0]); return d; }
   const key = t => t.id.split('.').slice(-2).join('.');
@@ -51,6 +59,7 @@ function diffTests(kapi, real) {
 function sameCompile(kapi, real) { const m = /^(.+?):(\d+): error/.exec(real.compile); return m && kapi.file === m[1].replace(/^.*\//, '') && String(kapi.line) === m[2]; }
 function diffScript(kapi, real) {
   const d = [];
+  if (real.timeout) { if (kapi.etype !== 'Timeout') d.push('real JVM timed out (8 s) but KapiJava finished'); return d; }
   if (real.compile !== undefined) { if (!kapi.err || kapi.phase !== 'compile') d.push('javac error but KapiJava compiled: ' + real.compile.split('\n')[0]); else if (!sameCompile(kapi, real)) d.push(`compile error differs: kapi "${kapi.err.split('\n')[0]}" vs javac "${real.compile.split('\n')[0]}"`); return d; }
   if (kapi.phase === 'compile') { d.push('KapiJava compile error but javac compiled: ' + kapi.err.split('\n')[0]); return d; }
   const nl = s => String(s || '').replace(/\r/g, '').replace(/\s+$/, '');
