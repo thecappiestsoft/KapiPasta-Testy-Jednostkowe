@@ -45,15 +45,17 @@ public class KapiRunner {
         if (Modifier.isPrivate(m.getModifiers()) || Modifier.isStatic(m.getModifiers())) continue;
         m.setAccessible(true);
         List<Object[]> rows = new ArrayList<>();
+        if (!pt && m.getParameterCount() > 0) { Class<?> p0 = m.getParameterTypes()[0]; String nm0 = m.getParameters()[0].getName(); StringBuilder sig = new StringBuilder(); for (Class<?> pc : m.getParameterTypes()) sig.append(sig.length() > 0 ? "," : "").append(pc.getSimpleName()); OUT.println("error\t" + C.getSimpleName() + "." + m.getName() + "\torg.junit.jupiter.api.extension.ParameterResolutionException: No ParameterResolver registered for parameter [" + p0.getSimpleName() + " " + nm0 + "] in method [void " + C.getName() + "." + m.getName() + "(" + sig + ")]."); continue; }
         if (!pt) rows.add(new Object[0]);
         else {
           ValueSource vs = m.getAnnotation(ValueSource.class); CsvSource cs = m.getAnnotation(CsvSource.class); MethodSource mso = m.getAnnotation(MethodSource.class);
           if (vs != null) { for (int x : vs.ints()) rows.add(new Object[]{x}); for (long x : vs.longs()) rows.add(new Object[]{x}); for (double x : vs.doubles()) rows.add(new Object[]{x}); for (String x : vs.strings()) rows.add(new Object[]{x}); for (boolean x : vs.booleans()) rows.add(new Object[]{x}); for (char x : vs.chars()) rows.add(new Object[]{x}); }
           if (cs != null) for (String l : cs.value()) rows.add(csv(l, cs.delimiter()).toArray());
-          if (mso != null) { String n = mso.value().length > 0 ? mso.value()[0] : m.getName(); Method f = C.getDeclaredMethod(n); f.setAccessible(true); Object d = f.invoke(null);
+          if (mso != null) { String n = mso.value().length > 0 ? mso.value()[0] : m.getName(); Method f = C.getDeclaredMethod(n); f.setAccessible(true); if (!Modifier.isStatic(f.getModifiers())) { OUT.println("error\t" + C.getSimpleName() + "." + m.getName() + "\torg.junit.platform.commons.PreconditionViolationException: Method '" + n + "()' must be static: local factory methods must be static unless the PER_CLASS @TestInstance lifecycle mode is used."); continue; } Object d = f.invoke(null);
             Iterator<?> itr = d instanceof java.util.stream.Stream ? ((java.util.stream.Stream<?>) d).iterator() : ((Iterable<?>) d).iterator();
             while (itr.hasNext()) { Object o = itr.next(); rows.add(o instanceof Arguments ? ((Arguments) o).get() : new Object[]{o}); } }
         }
+        if (pt && rows.isEmpty()) { OUT.println("error\t" + C.getSimpleName() + "." + m.getName() + "\torg.junit.platform.commons.PreconditionViolationException: Configuration error: You must configure at least one set of arguments for this @ParameterizedTest"); continue; }
         int idx = 0;
         for (Object[] row : rows) {
           idx++;

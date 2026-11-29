@@ -357,6 +357,7 @@ function toParam(it, v, p, nd) {
   return v;
 }
 JEXC.ParameterResolutionException || defJU('ParameterResolutionException', 'RuntimeException', 'org.junit.jupiter.api.extension');
+defJU('PreconditionViolationException', 'RuntimeException', 'org.junit.platform.commons');
 
 CS.junit = function (files, opts = {}) {
   const res = { tests: [], out: '' }; let it = null;
@@ -417,8 +418,9 @@ CS.junit = function (files, opts = {}) {
               const name = ms.args[0] ? ev(ms.args[0], C) : (ms.named.value ? ev(ms.named.value, C) : m.name);
               const nm = Array.isArray(name) ? name[0] : (name instanceof Arr ? name.a[0] : name);
               const meth = (C.methods.get(nm) || []).find(x => !x.params.length);
-              if (!meth) throw new CsError('JAVA', `Could not find factory method [${nm}] in class [${full}]`, ms.line, 1, m.file || D.file);
-              if (!meth.isStatic) throw new CsError('JAVA', `Method '${meth.ret ? JT(meth.ret.n) : 'Object'} ${full}.${nm}()' must be static: local factory methods must be static unless the PER_CLASS @TestInstance lifecycle mode is used.`, meth.line, 1, m.file || D.file);
+              const cfg = msg => { const ex = new Obj(JEXC.PreconditionViolationException); ex.f.Message = msg; ex.f.InnerException = null; throw new CsThrow(ex, (meth || ms).line); };
+              if (!meth) cfg(`Could not find factory method [${nm}] in class [${full}]`);
+              if (!meth.isStatic) cfg(`Method '${nm}()' must be static: local factory methods must be static unless the PER_CLASS @TestInstance lifecycle mode is used.`);
               const data = it.invoke(meth, null, [], meth);
               for (const r of it.jiter(data, ms)) variants.push({ vals: r instanceof Arr && m.params.length !== 1 ? r.a.slice() : r instanceof Arr && r.el && r.el.n === 'object' ? r.a.slice() : [r] });
             }

@@ -58,7 +58,7 @@ public class KapiServer {
     };
     List<JavaFileObject> srcs = new ArrayList<>();
     for (String[] f : files) srcs.add(new Src(f[0], f[1]));
-    List<String> opts = Arrays.asList("-g", "-classpath", System.getProperty("java.class.path"), "-proc:none", "-encoding", "UTF-8", "-Xlint:none", "-nowarn");
+    List<String> opts = Arrays.asList("-g", "-parameters", "-classpath", System.getProperty("java.class.path"), "-proc:none", "-encoding", "UTF-8", "-Xlint:none", "-nowarn");
     boolean ok = JC.getTask(null, fm, diags, opts, null, srcs).call();
     if (!ok) {
       StringBuilder e = new StringBuilder();
