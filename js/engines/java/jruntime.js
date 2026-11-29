@@ -385,7 +385,7 @@ P.jcoll = function (o, n, a, nd, fr) {
         if (a.length === 2 && n === 'add') { const i = num(A(0)); if (i < 0 || i > L.length) ioob(i, L.length); L.splice(i, 0, A(1)); touch(); return; }
         L.push(A(0)); touch(); return n === 'addLast' ? undefined : true;
       case 'addFirst': case 'offerFirst': case 'push': immutable(this, o, nd); L.unshift(A(0)); touch(); return;
-      case 'get': { const i = num(A(0)); if (i < 0 || i >= L.length) ioob(i, L.length); return L[i]; }
+      case 'get': { const i = num(A(0)); if (i < 0 || i >= L.length) { if (o.listOf && (L.length === 1 || L.length === 2)) this.jthrow('IndexOutOfBoundsException', `Index: ${i} Size: ${L.length}`, nd); if (o.listOf) this.jthrow('ArrayIndexOutOfBoundsException', `Index ${i} out of bounds for length ${L.length}`, nd); ioob(i, L.length); } return L[i]; }
       case 'set': { immutable(this, o, nd); const i = num(A(0)); if (i < 0 || i >= L.length) ioob(i, L.length); const old = L[i]; L[i] = A(1); return old; }
       case 'getFirst': case 'element': if (!L.length) this.jthrow('NoSuchElementException', null, nd); return L[0];
       case 'getLast': if (!L.length) this.jthrow('NoSuchElementException', null, nd); return L[L.length - 1];
@@ -666,7 +666,7 @@ P.jstatic = function (tn, n, a, nd, fr, targs) {
         case 'emptyList': return Object.assign(this.jlist([], { n: 'object' }), { immutable: true });
       }
       break;
-    case 'List': if (n === 'of' || n === 'copyOf') { const items = n === 'copyOf' ? this.jiter(A(0), nd) : a; if (items.some(x => x === null)) this.jthrow('NullPointerException', null, nd); return Object.assign(this.jlist(items.slice(), targs && targs[0]), { immutable: true }); } break;
+    case 'List': if (n === 'of' || n === 'copyOf') { const items = n === 'copyOf' ? this.jiter(A(0), nd) : a; if (items.some(x => x === null)) this.jthrow('NullPointerException', null, nd); return Object.assign(this.jlist(items.slice(), targs && targs[0]), { immutable: true, listOf: n === 'of' || n === 'copyOf' }); } break;
     case 'HashSet': if (n === 'of' || n === 'copyOf') { const items = n === 'copyOf' ? this.jiter(A(0), nd) : a; const c = new Coll('HashSet', [this.elType(items)]); for (const x of items) { const k = this.jkey(x, nd); if (c.m.has(k) && n === 'of') this.jthrow('IllegalArgumentException', 'duplicate element: ' + this.jstr(x), nd); c.m.set(k, x); } c.immutable = true; return c; } break;
     case 'Dictionary': if (n === 'of') { const c = new Coll('Dictionary', [this.elType(a.filter((_, i) => i % 2 === 0)), this.elType(a.filter((_, i) => i % 2 === 1))]); for (let i = 0; i < a.length; i += 2) c.m.set(this.jkey(a[i], nd), [a[i], a[i + 1]]); c.immutable = true; return c; } break;
     case 'Objects':
