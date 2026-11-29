@@ -44,7 +44,7 @@ function mapEx(name, msg, info) {
   switch (name) {
     case 'DivideByZeroException': return ['ArithmeticException', '/ by zero'];
     case 'IndexOutOfRangeException': return info && info.str ? ['StringIndexOutOfBoundsException', `Index ${info.index} out of bounds for length ${info.length}`] : ['ArrayIndexOutOfBoundsException', info ? `Index ${info.index} out of bounds for length ${info.length}` : msg];
-    case 'NullReferenceException': return ['NullPointerException', null];
+    case 'NullReferenceException': return ['NullPointerException', msg && /^Cannot /.test(msg) ? msg : null];
     case 'FormatException': return ['NumberFormatException', msg];
     case 'InvalidCastException': return ['ClassCastException', msg];
     case 'InvalidOperationException': return ['NoSuchElementException', null];
@@ -711,6 +711,82 @@ P.jnew = function (t, a, nd) {
     case 'StringBuilder': return new BObj('StringBuilder', { s: a.length && S(A(0)) ? A(0) : '' });
   }
   return NOPE;
+};
+/* ---------- komunikaty NullPointerException (JEP 358) ---------- */
+const JLANG = { string: 'String', object: 'Object', int: 'int', double: 'double', bool: 'boolean', char: 'char', long: 'long', float: 'float', short: 'short', sbyte: 'byte' };
+const JUTIL = { List: 'List', Dictionary: 'Map', HashSet: 'Set', SortedDictionary: 'TreeMap', LinkedHashMap: 'LinkedHashMap', LinkedHashSet: 'LinkedHashSet', TreeSet: 'TreeSet', Scanner: 'Scanner', Random: 'Random' };
+P.jtypeFq = function (t) {
+  if (!t) return 'Object';
+  if (t.n === '[]') return this.jtypeFq(t.el) + '[]';
+  const jn = t.jn;
+  if (JLANG[t.n]) return t.jn && !['String', 'Object'].includes(t.jn) ? 'java.lang.' + t.jn : JLANG[t.n];
+  if (t.n === 'StringBuilder') return 'java.lang.StringBuilder';
+  if (JUTIL[t.n]) return 'java.util.' + (jn || JUTIL[t.n]);
+  if (t.n === 'LocalDate') return 'java.time.LocalDate';
+  const C = this.classes.get(t.n); if (C) return (C.decl && C.decl.ns ? C.decl.ns + '.' : '') + C.name;
+  const E = this.enums.get(t.n); if (E && E.decl) return (E.decl.ns ? E.decl.ns + '.' : '') + E.name;
+  return t.n;
+};
+// statyczny typ i opis wyrażenia: { t, d } – d to tekst w cudzysłowie albo „the return value of …”
+P.jexprInfo = function (e, fr) {
+  if (!e) return null;
+  if (e.k === 'Paren') return this.jexprInfo(e.e, fr);
+  if (e.k === 'Name') {
+    const en = fr && fr.sc && fr.sc.find(e.n); if (en) return { t: en.t, d: `"${e.n}"` };
+    let c = fr && fr.cls; while (c) { const f = c.fields && c.fields.get(e.n); if (f) return { t: f.type, d: f.isStatic ? `"${this.jtypeFq({ n: c.name })}.${e.n}"` : `"this.${e.n}"` }; c = c.base; }
+    return null;
+  }
+  if (e.k === 'This') return { t: { n: fr.cls.name }, d: '"this"' };
+  if (e.k === 'Member') {
+    const inner = e.obj.k === 'This' ? { t: { n: fr.cls.name }, d: '"this"' } : this.jexprInfo(e.obj, fr);
+    let C = null, isType = false;
+    if (inner && inner.t) C = this.classes.get(inner.t.n);
+    else if (e.obj.k === 'Name' && this.classes.has(e.obj.n)) { C = this.classes.get(e.obj.n); isType = true; }
+    if (!C) return null;
+    let c = C; while (c) { const f = c.fields && c.fields.get(e.n); if (f) { const pre = isType ? this.jtypeFq({ n: C.name }) : inner.d.slice(1, -1); return { t: f.type, d: `"${pre}.${e.n}"` }; } c = c.base; }
+    return null;
+  }
+  if (e.k === 'Call') {
+    const m = this.jresolveCall(e, fr); if (!m) return null;
+    return { t: m.ret, d: `the return value of "${m.desc}"` };
+  }
+  if (e.k === 'Index') { const a = this.jexprInfo(e.obj, fr); if (!a || !a.t || a.t.n !== '[]') return null; const ix = e.ix[0]; const is = ix.k === 'Lit' ? String(ix.num !== undefined ? ix.num.raw : ix.v) : ix.k === 'Name' ? ix.n : '...'; return { t: a.t.el, d: `"${a.d.slice(1, -1)}[${is}]"` }; }
+  return null;
+};
+const BMETH = { string: { length: '', charAt: 'int', isEmpty: '', trim: '', toUpperCase: '', toLowerCase: '', equals: 'Object', contains: 'java.lang.CharSequence', split: 'String', startsWith: 'String', endsWith: 'String', indexOf: 'String', isBlank: '', strip: '', toCharArray: '', compareTo: 'String', equalsIgnoreCase: 'String', replace: 'java.lang.CharSequence, java.lang.CharSequence', repeat: 'int' },
+  List: { size: '', get: 'int', add: 'Object', isEmpty: '', contains: 'Object', clear: '', iterator: '', remove: 'Object', indexOf: 'Object' }, Dictionary: { get: 'Object', put: 'Object, Object', containsKey: 'Object', size: '', isEmpty: '', getOrDefault: 'Object, Object', keySet: '', values: '', entrySet: '' }, HashSet: { add: 'Object', contains: 'Object', size: '', isEmpty: '', remove: 'Object', iterator: '' } };
+P.jmethodDesc = function (t, name, argc) {
+  if (!t) return null;
+  const C = this.classes.get(t.n);
+  if (C) { let c = C; while (c) { const l = c.methods.get(name); const m = l && (l.find(x => x.params.length === argc) || l[0]); if (m) return { desc: `${this.jtypeFq({ n: c.name })}.${name}(${m.params.map(p => this.jtypeFq(p.type)).join(', ')})`, ret: m.ret }; c = c.base; } return null; }
+  const B = BMETH[t.n]; const ps = B && B[name];
+  return { desc: `${this.jtypeFq(t)}.${name}(${ps !== undefined ? ps : ''})`, ret: null };
+};
+P.jresolveCall = function (e, fr) {
+  const fn = e.fn; if (!fn) return null;
+  if (fn.k === 'Member') {
+    let t = null;
+    if (fn.obj.k === 'Name' && !(fr.sc && fr.sc.find(fn.obj.n)) && this.classes.has(fn.obj.n)) t = { n: fn.obj.n };
+    else { const inf = this.jexprInfo(fn.obj, fr); t = inf && inf.t; }
+    return this.jmethodDesc(t, fn.n, e.args.length);
+  }
+  if (fn.k === 'Name' && fr.cls) return this.jmethodDesc({ n: fr.cls.name }, fn.n, e.args.length);
+  return null;
+};
+P.jnpe = function (kind, nd, fr, args) {
+  try {
+    const obj = kind === 'iter' ? nd : nd.obj;
+    const inf = this.jexprInfo(obj, fr); if (!inf) return null;
+    const why = ` because ${inf.d} is null`;
+    switch (kind) {
+      case 'invoke': { const m = this.jmethodDesc(inf.t, nd.n, args ? args.length : 0); return m ? `Cannot invoke "${m.desc}"${why}` : null; }
+      case 'field': return `Cannot read field "${nd.n}"${why}`;
+      case 'alen': return inf.t && inf.t.n === '[]' ? `Cannot read the array length${why}` : `Cannot read field "length"${why}`;
+      case 'aload': return inf.t && inf.t.n === '[]' ? `Cannot load from ${inf.t.el.n === '[]' || !JLANG[inf.t.el.n] || inf.t.el.n === 'string' || inf.t.el.n === 'object' ? 'object' : this.jtypeFq(inf.t.el)} array${why}` : null;
+      case 'iter': return inf.t && inf.t.n === '[]' ? `Cannot read the array length${why}` : `Cannot invoke "${this.jtypeFq(inf.t)}.iterator()"${why}`;
+    }
+  } catch (e) { if (e instanceof CS.CsError || e instanceof CsThrow) throw e; }
+  return null;
 };
 CS.java = CS.java || {};
 Object.assign(CS.java, { JDOW, JCHRONO, jdouble });

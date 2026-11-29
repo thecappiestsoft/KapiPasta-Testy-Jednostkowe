@@ -203,12 +203,12 @@ class Interp {
     for (const C of all) {
       for (const m of C.decl.members) {
         m.cls = C;
-        const dup = (n, nd) => { if (C.fields.has(n) || C.props.has(n) || (C.methods.has(n) && nd.k !== 'Method')) this.err('CS0102', `The type '${C.name}' already contains a definition for '${n}'`, nd); };
+        const dup = (n, nd) => { if (C.fields.has(n) || C.props.has(n) || (C.methods.has(n) && nd.k !== 'Method' && !this.java)) this.err('CS0102', `The type '${C.name}' already contains a definition for '${n}'`, nd); };
         if (m.k === 'Field') { dup(m.name, m); C.fields.set(m.name, m); }
         else if (m.k === 'Prop') { dup(m.name, m); C.props.set(m.name, m); if (C.isIface) m.abstract = true; }
         else if (m.k === 'Method') {
           if (m.isOp) { (C.ops.get(m.name) || C.ops.set(m.name, []).get(m.name)).push(m); continue; }
-          if (C.fields.has(m.name) || C.props.has(m.name)) dup(m.name, m);
+          if ((C.fields.has(m.name) || C.props.has(m.name)) && !this.java) dup(m.name, m);
           if (m.name === C.name) this.err('CS0542', `'${C.name}': member names cannot be the same as their enclosing type`, m);
           m.abstract = m.mods.has('abstract') || (C.isIface && !m.body && !m.exprBody);
           m.virt = m.mods.has('virtual') || m.abstract || m.mods.has('override');
@@ -360,6 +360,7 @@ class Interp {
     const fail = (kind) => {
       if (test) return NOPE;
       const from = this.typeOf(v), to = tname(t);
+      if (kind === 'null' && this.java) this.throwEx('NullReferenceException', null, nd);
       if (kind === 'null') this.err('CS0037', `Cannot convert null to '${to}' because it is a non-nullable value type`, nd);
       if (kind === 'lit') this.err('CS0664', `Literal of type double cannot be implicitly converted to type '${to}'; use an '${to === 'float' ? 'F' : 'M'}' suffix to create a literal of this type`, nd);
       if (kind === 'cast') this.throwEx('InvalidCastException', `Unable to cast object of type '${this.clrName(v)}' to type '${to}'.`, nd);
@@ -589,7 +590,7 @@ class Interp {
       }
       case 'Foreach': {
         const coll = this.ev(s.coll, fr);
-        if (coll === null) this.throwEx('NullReferenceException', 'Object reference not set to an instance of an object.', s.coll);
+        if (coll === null) this.throwEx('NullReferenceException', this.java ? this.jnpe('iter', s.coll, fr) : 'Object reference not set to an instance of an object.', s.coll);
         const isVar = s.type.n === 'var'; if (!isVar) this.resolveType(s.type, s);
         const it = this.iter(coll, s.coll);
         const prev = fr.sc;
@@ -641,7 +642,7 @@ class Interp {
         if (!s.e) { if (!fr.catching) this.err('CS0156', 'A throw statement with no arguments is not allowed outside of a catch clause', s); throw fr.catching; }
         const ex = this.ev(s.e, fr);
         if (ex === null) this.throwEx('NullReferenceException', 'Object reference not set to an instance of an object.', s);
-        if (!(ex instanceof Obj) || !this.isSub(ex.cls, this.nativeClass('Exception'))) this.err('CS0155', 'The type caught or thrown must be derived from System.Exception', s.e);
+        if (!(ex instanceof Obj) || !this.isSub(ex.cls, this.nativeClass(this.java ? 'Throwable' : 'Exception'))) this.err('CS0155', 'The type caught or thrown must be derived from System.Exception', s.e);
         throw new CsThrow(ex, s.line);
       }
       case 'Try': {
@@ -995,7 +996,7 @@ class Interp {
     if (o instanceof TypeVal) return this.getStaticMember(o.ty.n, n, e, fr);
     if (n === 'HasValue' && (o === null || o instanceof N || typeof o === 'boolean' || o instanceof EnumVal || (o instanceof Obj && o.cls.isStruct))) return o !== null && o !== undefined;
     if (n === 'Value' && (o === null || o instanceof N || typeof o === 'boolean' || o instanceof EnumVal)) { if (o === null) this.throwEx('InvalidOperationException', 'Nullable object must have a value.', e); return o; }
-    if (o === null || o === undefined) this.throwEx('NullReferenceException', 'Object reference not set to an instance of an object.', e);
+    if (o === null || o === undefined) this.throwEx('NullReferenceException', this.java ? this.jnpe(n === 'length' ? 'alen' : 'field', e, fr) : 'Object reference not set to an instance of an object.', e);
     if (o instanceof Obj && !o.cls.native) {
       const C = (T && T.base) ? T.sc : o.cls;
       const f = this.findField(C, n);
@@ -1077,7 +1078,7 @@ class Interp {
       const args = this.evArgs(e.args, fr);
       if (o instanceof TypeVal) return this.callStatic(o.ty.n, fn.n, args, fn, fr, false, fn.targs);
       if (o instanceof NS) this.err('CS0234', `The type or namespace name '${fn.n}' does not exist in the namespace '${o.n}' (are you missing an assembly reference?)`, fn);
-      if (o === null || o === undefined) this.throwEx('NullReferenceException', 'Object reference not set to an instance of an object.', fn);
+      if (o === null || o === undefined) this.throwEx('NullReferenceException', this.java ? this.jnpe('invoke', fn, fr, args) : 'Object reference not set to an instance of an object.', fn);
       return this.callMethod(o, fn.n, args, fn, fr, T);
     }
     // calling an expression result (delegate)
@@ -1345,7 +1346,7 @@ class Interp {
   }
   idxNum(v, nd) { if (v && v.fromEnd !== undefined) return v; if (!(v instanceof N) || !INTS.has(v.t) || BIG.has(v.t)) { if (v instanceof N && BIG.has(v.t)) return Number(v.v); this.err('CS0029', `Cannot implicitly convert type '${this.typeOf(v)}' to 'int'`, nd); } return v.v; }
   indexRef(o, ix, nd, fr) {
-    if (o === null || o === undefined) this.throwEx('NullReferenceException', 'Object reference not set to an instance of an object.', nd);
+    if (o === null || o === undefined) this.throwEx('NullReferenceException', this.java ? this.jnpe('aload', nd, fr) : 'Object reference not set to an instance of an object.', nd);
     if (o instanceof Arr) {
       if (ix.length !== o.dims.length) this.err('CS0022', `Wrong number of indices inside []; expected ${o.dims.length}`, nd);
       let off = 0;

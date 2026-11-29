@@ -41,7 +41,7 @@ function makeParser(T, PO) {
   function tryType() { const s = i; try { const t = type(true); if (t) return t; } catch (e) { if (!(e instanceof CsError)) throw e; } i = s; return null; }
   function type(soft) {
     const t = pk(); let ty;
-    if (t.t === 'kw' && PRIMS.has(t.v)) { i++; ty = { n: t.v }; }
+    if (t.t === 'kw' && PRIMS.has(t.v)) { i++; ty = { n: t.v }; if (t.jname) ty.jn = t.jname; }
     else if (t.t === 'id') {
       i++; let name = t.v;
       if (name === 'global' && is('::')) { i++; name = ident(); }
@@ -57,7 +57,7 @@ function makeParser(T, PO) {
         if (is('.') && isId(1)) { i++; const p = ident(); if (['System', 'Collections', 'Generic', 'IO', 'Linq', 'Text', 'Windows', 'Controls', 'Media', 'Threading', 'Shapes', 'Input', 'Data', 'Globalization', 'Animation', 'Media3D', 'Navigation', 'Documents', 'ObjectModel', 'Diagnostics', 'Tasks'].includes(name)) { name = p; args = undefined; continue; } name = name + '.' + p; args = undefined; continue; }
         break;
       }
-      ty = { n: ALIAS[name] || name }; if (args) ty.a = args;
+      ty = { n: ALIAS[name] || name }; if (args) ty.a = args; if (t.jname) ty.jn = t.jname;
     } else { if (soft) return null; fail('CS1031', 'Type expected'); }
     if (is('?') && !(soft && startsExprAfterQ())) { i++; ty = { n: '?', el: ty }; }
     while (is('[') && (is(']', 1) || is(',', 1))) {
