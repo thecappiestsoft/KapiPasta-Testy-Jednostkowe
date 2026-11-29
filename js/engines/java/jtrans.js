@@ -102,6 +102,17 @@ function translate(src, file) {
       out.push(Object.assign({}, t, { v: 'JavaIO' })); continue;
     }
     if (isId(t, 'Map') && isT(T[k + 1], '.') && isId(T[k + 2], 'Entry')) { out.push(Object.assign({}, t, { v: 'KeyValuePair' })); k += 2; info.used.push({ name: 'Map', tok: t }); continue; }
+    // w pełni kwalifikowana nazwa (java.util.List, java.time.temporal.ChronoUnit) -> sama nazwa klasy
+    if ((isId(t, 'java') || isId(t, 'org')) && isT(T[k + 1], '.') && !isT(out[out.length - 1], '.')) {
+      let j = k; while (isId(T[j]) && /^[a-z]/.test(T[j].v) && isT(T[j + 1], '.') && isId(T[j + 2])) j += 2;
+      if (j > k && isId(T[j]) && /^[A-Z]/.test(T[j].v)) {
+        const nm = T[j].v; const tt = Object.assign({}, T[j], { v: nm });
+        k = j;
+        if (ALIAS[nm]) { out.push(Object.assign(tt, { t: 'kw', v: ALIAS[nm], jname: nm })); continue; }
+        if (TYPES[nm]) { out.push(Object.assign(tt, { v: TYPES[nm], jname: nm })); continue; }
+        out.push(tt); continue;
+      }
+    }
     if (isId(t, 'Arguments') && !isT(T[k + 1], '.') && !isT(out[out.length - 1], '.')) { out.push(mkT(t, 'kw', 'object'), mkT(t, 'op', '['), mkT(t, 'op', ']')); continue; }
     if (isId(t) && ALIAS[t.v] && !isT(out[out.length - 1], '.')) { out.push(Object.assign({}, t, { t: 'kw', v: ALIAS[t.v], jname: t.v })); continue; }
     if (isId(t)) {
