@@ -290,7 +290,7 @@ function makeParser(T, PO) {
     const d = tryDecl();
     if (d) { eat(';'); return d; }
     const e = expr();
-    if (!['Assign', 'Call', 'PreInc', 'PostInc', 'New', 'Await', 'Throw'].includes(e.k)) {
+    if (!(PO && PO.cpp) && !['Assign', 'Call', 'PreInc', 'PostInc', 'New', 'Await', 'Throw'].includes(e.k)) {
       if (is(';')) throw new CsError('CS0201', 'Only assignment, call, increment, decrement, await, and new object expressions can be used as a statement', e.line, e.col);
     }
     eat(';');
@@ -354,7 +354,7 @@ function makeParser(T, PO) {
     if (pk().t === 'op' && ASSIGN_OPS.has(pk().v)) {
       let op = nx().v;
       if (op === '>' ) op = '>';
-      if (!['Name', 'Member', 'Index', 'This'].includes(l.k)) throw new CsError('CS0131', 'The left-hand side of an assignment must be a variable, property or indexer', l.line, l.col);
+      if (!['Name', 'Member', 'Index', 'This'].includes(l.k) && !(PO && PO.cpp && l.k === 'Call')) throw new CsError('CS0131', 'The left-hand side of an assignment must be a variable, property or indexer', l.line, l.col);
       const r = (op === '=' && is('{')) ? arrayInit() : assignment();
       return node('Assign', t, { op, l, r });
     }

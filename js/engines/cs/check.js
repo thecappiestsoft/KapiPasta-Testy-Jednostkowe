@@ -12,7 +12,16 @@ function check(it) {
   const err = (code, msg, nd) => { throw new CsError(code, msg, nd.line, nd.col, nd.file); };
   const NSN = new Set(['System', 'Collections', 'Generic', 'Linq', 'IO', 'Text', 'Windows', 'Controls', 'Media', 'Threading', 'Tasks', 'Input', 'Shapes', 'Diagnostics']);
   const isType = n => it.classes.has(n) || it.enums.has(n) || it.delegates.has(n) || it.knownType(n) || CS.PRIMS.has(n) || CS.ALIAS[n];
-  const skipNames = it.statics.length > 0 || !!(it.host && it.host.lenient);
+  const skipNames = !it.cpp && (it.statics.length > 0 || !!(it.host && it.host.lenient));
+  const CPPG = new Set(['cout', 'cin', 'cerr', 'endl', 'fixed', 'scientific', 'defaultfloat', 'boolalpha', 'noboolalpha', 'left', 'right', 'flush', 'npos', 'string']);
+  function cppName(n) {
+    const Gc = it.classes.get('__G'); if (Gc && classHas(Gc, n)) return true;
+    if (CPPG.has(n) || (CS.CPPFN && CS.CPPFN[n])) return true;
+    for (const [, E] of it.enums) if (!E.cppScoped && E.members && (E.members.has ? E.members.has(n) : Object.prototype.hasOwnProperty.call(E.members, n))) return true;
+    try { if (it.typeByName && it.typeByName(n)) return true; } catch (e) { /* nieznany typ */ }
+    try { if (it.host && it.host.global && it.host.global(n, it) !== undefined) return true; } catch (e) { /* brak */ }
+    return false;
+  }
 
   function checkType(t, nd) {
     if (!t) return;
@@ -67,12 +76,13 @@ function check(it) {
     if (name === '_') return;
     if (sc.n.has(name)) err('CS0128', `A local variable or function named '${name}' is already defined in this scope`, nd);
     let p = sc.p;
-    if (!sc.boundary) while (p) { if (p.n.has(name) && p.n.get(name) !== 'fn') err('CS0136', `A local or parameter named '${name}' cannot be declared in this scope because that name is used in an enclosing local scope to define a local or parameter`, nd); if (p.boundary) break; p = p.p; }
+    if (!sc.boundary && !it.cpp) while (p) { if (p.n.has(name) && p.n.get(name) !== 'fn') err('CS0136', `A local or parameter named '${name}' cannot be declared in this scope because that name is used in an enclosing local scope to define a local or parameter`, nd); if (p.boundary) break; p = p.p; }
     sc.n.set(name, kind || 'var');
   }
   function known(sc, name) { let p = sc; while (p) { if (p.n.has(name)) return true; p = p.p; } return false; }
 
   let C = null; // current class
+  let curM = null, inLambda = 0;
   function classHas(cls, n) {
     let c = cls;
     while (c) {
@@ -89,6 +99,7 @@ function check(it) {
     if (C && (classHas(C, n) || (C.outerCls && classHas(C.outerCls, n)))) return true;
     if (C && ['GetType', 'ToString', 'Equals', 'GetHashCode', 'MemberwiseClone'].includes(n)) return true;
     if (isType(n) || NSN.has(n)) return true;
+    if (it.cpp) return cppName(n);
     if (it.host && it.host.global && it.host.global(n) !== undefined) return true;
     if (skipNames) return true;
     return false;
@@ -115,7 +126,7 @@ function check(it) {
           const n = new Sc(sc);
           sec.labels.forEach(l => { if (l.pat) pat(l.pat, n); if (l.when) expr(l.when, n); });
           block(sec.body, n);
-          if (!it.java && endR({ k: 'Block', stmts: sec.body })) {
+          if (!it.java && !it.cpp && endR({ k: 'Block', stmts: sec.body })) {
             const lb = sec.labels[sec.labels.length - 1];
             const txt = lb.k === 'default' ? 'default:' : `case ${lb.text || ''}:`;
             if (k === s.sections.length - 1) err('CS8070', `Control cannot fall out of switch from final case label ('${txt}')`, lb);
@@ -124,7 +135,7 @@ function check(it) {
         });
         return;
       }
-      case 'Return': if (s.e) expr(s.e, sc); return;
+      case 'Return': if (s.e) { if (it.cpp && curM && curM.ret && curM.ret.n === 'void' && !curM.local && !inLambda) err('C2562', `'${curM.name}': 'void' function returning a value`, s); expr(s.e, sc); } return;
       case 'Throw': if (s.e) expr(s.e, sc); return;
       case 'Try': {
         sub(s.body, sc);
@@ -155,6 +166,7 @@ function check(it) {
       case 'Lit': case 'This': case 'Base': case 'TypeRef': return;
       case 'Member': expr(e.obj, sc); return;
       case 'Call':
+        if (it.cpp && e.fn.k === 'Name' && !nameOk(sc, e.fn.n)) err('C3861', `'${e.fn.n}': identifier not found`, e.fn);
         expr(e.fn, sc);
         for (const a of e.args) { if (a.decl) { checkType(a.decl.type, a.decl); declare(sc, a.decl.name, a.decl); } else expr(a.e, sc); }
         return;
@@ -170,7 +182,7 @@ function check(it) {
       case 'Lambda': {
         const n = new Sc(sc, true);
         e.params.forEach(p => { if (p.type) checkType(p.type, e); n.n.set(p.name, 'var'); });
-        if (e.body.k === 'Block') block(e.body.stmts, n); else expr(e.body, n);
+        inLambda++; try { if (e.body.k === 'Block') block(e.body.stmts, n); else expr(e.body, n); } finally { inLambda--; }
         return;
       }
       case 'New': if (e.type) checkType(e.type, e); e.args.forEach(a => a.e && expr(a.e, sc)); if (e.init) init(e.init, sc); return;
@@ -184,6 +196,7 @@ function check(it) {
   }
   function init(ini, sc) { for (const it2 of ini.items) { if (it2.k === 'set') { if (it2.v.k === 'ObjInitNested') init(it2.v.init, sc); else expr(it2.v, sc); } else if (it2.k === 'idx') { expr(it2.key, sc); expr(it2.v, sc); } else it2.args.forEach(x => expr(x, sc)); } }
   function method(m, outer, extra) {
+    curM = m;
     const sc = new Sc(outer || null, true);
     (m.params || []).forEach(p => { checkType(p.type, p); declare(sc, p.name, p); if (p.def) expr(p.def, sc); });
     if (extra) extra.forEach(n => sc.n.set(n, 'var'));
@@ -192,7 +205,8 @@ function check(it) {
     if (!m.body) return;
     const body = new Sc(sc);
     block(m.body.stmts, body);
-    if (m.ret && m.ret.n !== 'void' && !m.isCtor && endR(m.body)) {
+    const anyRet = b => JSON.stringify(b, (k, v) => (k === 'cls' || k === 'decl' ? undefined : v)).includes('"k":"Return"');
+    if (m.ret && m.ret.n !== 'void' && !m.isCtor && endR(m.body) && !(it.cpp && (m.name === 'main' || anyRet(m.body)))) {
       err('CS0161', `'${C && !m.local ? C.name + '.' : ''}${m.name}(${(m.params || []).map(p => tname(p.type)).join(', ')})': not all code paths return a value`, m.local ? m : (m.nameLine ? { line: m.nameLine, col: m.col } : m));
     }
   }
