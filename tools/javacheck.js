@@ -41,7 +41,8 @@ function start() {
 // kolejność Set.of/Map.of w prawdziwej JVM jest losowa (SALT) – elementy w <[…]> porównujemy po posortowaniu
 const normMsg = s => String(s || '').replace(/@[0-9a-f]+/g, '@').replace(/<\[([^\]]*)\]>/g, (m, x) => '<[' + x.split(', ').sort().join(', ') + ']>').replace(/<\{([^}]*)\}>/g, (m, x) => '<{' + x.split(', ').sort().join(', ') + '}>');
 // porównanie wyników; zwraca listę różnic (tekst)
-function diffTests(kapi, real) {
+function diffTests(kapi, real, files) {
+  const unseeded = files && Object.values(files).some(c => /new Random\(\)|Math\.random\(|LocalDate\.now\(/.test(c));
   const d = [];
   if (real.timeout) { if (!kapi.timeout && !(kapi.tests || []).some(t => /Timeout/.test(t.etype || ''))) d.push('real JVM timed out (8 s) but KapiJava finished'); return d; }
   if (real.compile !== undefined) { if (!kapi.err) d.push('javac error but KapiJava compiled: ' + real.compile.split('\n')[0]); else if (!sameCompile(kapi, real)) d.push(`compile error differs: kapi "${kapi.err.split('\n')[0]}" vs javac "${real.compile.split('\n')[0]}"`); return d; }
@@ -52,7 +53,7 @@ function diffTests(kapi, real) {
     const k = K.get(t.name); if (!k) { d.push('test missing in KapiJava: ' + t.name); continue; }
     K.delete(t.name);
     if (k.status !== t.status) d.push(`${t.name}: status ${k.status} vs real ${t.status} (${t.msg})`);
-    else if (t.status !== 'pass' && t.status !== 'skip' && normMsg(k.msg) !== normMsg(t.msg)) d.push(`${t.name}: msg "${k.msg}" vs real "${t.msg}"`);
+    else if (!unseeded && t.status !== 'pass' && t.status !== 'skip' && normMsg(k.msg) !== normMsg(t.msg)) d.push(`${t.name}: msg "${k.msg}" vs real "${t.msg}"`);
   }
   for (const k of K.keys()) d.push('extra test in KapiJava: ' + k);
   return d;

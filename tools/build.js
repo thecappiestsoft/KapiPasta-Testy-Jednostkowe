@@ -54,7 +54,7 @@ function javaEngine() {
   const cmp = async (kind, files, main, stdin, kapi) => {
     const key = JSON.stringify([kind, files, main, stdin]); if (seen.has(key)) return; seen.add(key);
     const r = await real.run(files, kind, main, stdin);
-    const d = kind === 'tests' ? JC.diffTests(kapi, r) : JC.diffScript(Object.assign({}, kapi, { outNoEcho: CS.jscript(files, main, stdin || '', { echo: false }).out }), r);
+    const d = kind === 'tests' ? JC.diffTests(kapi, r, files) : JC.diffScript(Object.assign({}, kapi, { outNoEcho: CS.jscript(files, main, stdin || '', { echo: false }).out }), r);
     if (d.length) P('javac', `${kind}${main ? ' ' + main : ''} [${Object.keys(files).join(', ')}]:\n    ` + d.join('\n    ') + (process.argv.includes('--javac-src') ? '\n' + Object.entries(files).map(([n, c]) => '--- ' + n + '\n' + c).join('\n') : ''));
   };
   return {

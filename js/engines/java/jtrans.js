@@ -90,6 +90,14 @@ function translate(src, file) {
       for (let j = k + 1; j < c; j++) { if (isT(T[j], '(') || isT(T[j], '[') || isT(T[j], '{')) d++; if (isT(T[j], ')') || isT(T[j], ']') || isT(T[j], '}')) d--; if (d === 1 && isT(T[j], ';')) break; if (d === 1 && isT(T[j], '?')) break; if (d === 1 && isT(T[j], ':')) { colon = j; break; } }
       if (colon > 0) { out.push(mkT(t, 'kw', 'foreach')); T[colon] = mkT(T[colon], 'kw', 'in'); continue; }
     }
+    // varargs: int... x  ->  params int[] x
+    if (isT(t, '...')) {
+      let st = out.length - 1;
+      if (isT(out[st], '>')) { let d = 0; for (; st >= 0; st--) { if (isT(out[st], '>')) d++; else if (isT(out[st], '<')) { d--; if (!d) break; } } st--; }
+      while (st > 0 && isT(out[st - 1], '.')) st -= 2;
+      out.splice(st, 0, mkT(t, 'kw', 'params'));
+      out.push(mkT(t, 'op', '['), mkT(t, 'op', ']')); continue;
+    }
     if (isT(t, '->')) { out.push(mkT(t, 'op', '=>')); continue; }
     if (isT(t, '::')) throw jerr('method references (::) are not supported in KapiJava – use a lambda', t, file);
     // X.class -> typeof(X)
