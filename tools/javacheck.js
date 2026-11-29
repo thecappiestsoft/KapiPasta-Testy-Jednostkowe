@@ -38,7 +38,8 @@ function start() {
     close() { srv.stdin.end(); },
   };
 }
-const normMsg = s => String(s || '').replace(/@[0-9a-f]+/g, '@');
+// kolejność Set.of/Map.of w prawdziwej JVM jest losowa (SALT) – elementy w <[…]> porównujemy po posortowaniu
+const normMsg = s => String(s || '').replace(/@[0-9a-f]+/g, '@').replace(/<\[([^\]]*)\]>/g, (m, x) => '<[' + x.split(', ').sort().join(', ') + ']>').replace(/<\{([^}]*)\}>/g, (m, x) => '<{' + x.split(', ').sort().join(', ') + '}>');
 // porównanie wyników; zwraca listę różnic (tekst)
 function diffTests(kapi, real) {
   const d = [];

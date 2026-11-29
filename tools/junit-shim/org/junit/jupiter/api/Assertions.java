@@ -25,6 +25,30 @@ public final class Assertions {
   public static void assertEquals(double e, double a, String m) { if (dd(e, a)) failEq(e, a, m); }
   public static void assertEquals(double e, double a, double d) { if (dd(e, a) && Math.abs(e - a) > d) failEq(e, a, null); }
   public static void assertEquals(double e, double a, double d, String m) { if (dd(e, a) && Math.abs(e - a) > d) failEq(e, a, m); }
+  public static void assertEquals(int e, Integer a) { assertEquals((Object) e, (Object) a); }
+  public static void assertEquals(int e, Integer a, String m) { assertEquals((Object) e, (Object) a, m); }
+  public static void assertEquals(Integer e, int a) { assertEquals((Object) e, (Object) a); }
+  public static void assertEquals(Integer e, int a, String m) { assertEquals((Object) e, (Object) a, m); }
+  public static void assertEquals(Integer e, Integer a) { assertEquals((Object) e, (Object) a); }
+  public static void assertEquals(Integer e, Integer a, String m) { assertEquals((Object) e, (Object) a, m); }
+  public static void assertEquals(long e, Long a) { assertEquals((Object) e, (Object) a); }
+  public static void assertEquals(long e, Long a, String m) { assertEquals((Object) e, (Object) a, m); }
+  public static void assertEquals(Long e, long a) { assertEquals((Object) e, (Object) a); }
+  public static void assertEquals(Long e, long a, String m) { assertEquals((Object) e, (Object) a, m); }
+  public static void assertEquals(Long e, Long a) { assertEquals((Object) e, (Object) a); }
+  public static void assertEquals(Long e, Long a, String m) { assertEquals((Object) e, (Object) a, m); }
+  public static void assertEquals(double e, Double a) { assertEquals((Object) e, (Object) a); }
+  public static void assertEquals(double e, Double a, String m) { assertEquals((Object) e, (Object) a, m); }
+  public static void assertEquals(Double e, double a) { assertEquals((Object) e, (Object) a); }
+  public static void assertEquals(Double e, double a, String m) { assertEquals((Object) e, (Object) a, m); }
+  public static void assertEquals(Double e, Double a) { assertEquals((Object) e, (Object) a); }
+  public static void assertEquals(Double e, Double a, String m) { assertEquals((Object) e, (Object) a, m); }
+  public static void assertEquals(char e, Character a) { assertEquals((Object) e, (Object) a); }
+  public static void assertEquals(char e, Character a, String m) { assertEquals((Object) e, (Object) a, m); }
+  public static void assertEquals(Character e, char a) { assertEquals((Object) e, (Object) a); }
+  public static void assertEquals(Character e, char a, String m) { assertEquals((Object) e, (Object) a, m); }
+  public static void assertEquals(Character e, Character a) { assertEquals((Object) e, (Object) a); }
+  public static void assertEquals(Character e, Character a, String m) { assertEquals((Object) e, (Object) a, m); }
   public static void assertEquals(Object e, Object a) { if (!Objects.equals(e, a)) failEq(e, a, null); }
   public static void assertEquals(Object e, Object a, String m) { if (!Objects.equals(e, a)) failEq(e, a, m); }
   public static void assertEquals(Object e, Object a, Supplier<String> m) { if (!Objects.equals(e, a)) failEq(e, a, m); }

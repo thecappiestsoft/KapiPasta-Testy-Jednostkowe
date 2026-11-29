@@ -656,12 +656,12 @@ P.jstatic = function (tn, n, a, nd, fr, targs) {
       break;
     case 'Collections':
       switch (n) {
-        case 'sort': this.jsortArr(A(0).a, a[1] || null, nd); A(0).ver++; return;
-        case 'reverse': A(0).a.reverse(); return;
+        case 'sort': immutable(this, A(0), nd); this.jsortArr(A(0).a, a[1] || null, nd); A(0).ver++; return;
+        case 'reverse': immutable(this, A(0), nd); A(0).a.reverse(); return;
         case 'max': case 'min': { const L = this.jiter(A(0), nd); if (!L.length) this.jthrow('NoSuchElementException', null, nd); return L.reduce((m, x) => (n === 'max' ? this.jcmp(x, m) > 0 : this.jcmp(x, m) < 0) ? x : m); }
-        case 'shuffle': { const L = A(0).a; const r = a[1] ? a[1].r : jrandom(freshSeed()); for (let i = L.length; i > 1; i--) { const j = jnextIntFix(r, i); [L[i - 1], L[j]] = [L[j], L[i - 1]]; } return; }
+        case 'shuffle': { immutable(this, A(0), nd); const L = A(0).a; const r = a[1] ? a[1].r : jrandom(freshSeed()); for (let i = L.length; i > 1; i--) { const j = jnextIntFix(r, i); [L[i - 1], L[j]] = [L[j], L[i - 1]]; } return; }
         case 'frequency': return I(this.jiter(A(0), nd).filter(x => this.jeq(x, A(1))).length);
-        case 'swap': { const L = A(0).a; const i = d(1), j = d(2); [L[i], L[j]] = [L[j], L[i]]; return; }
+        case 'swap': { immutable(this, A(0), nd); const L = A(0).a; const i = d(1), j = d(2); [L[i], L[j]] = [L[j], L[i]]; return; }
         case 'unmodifiableList': case 'unmodifiableSet': case 'unmodifiableMap': { const c = Object.assign(Object.create(Object.getPrototypeOf(A(0))), A(0)); c.immutable = true; return c; }
         case 'emptyList': return Object.assign(this.jlist([], { n: 'object' }), { immutable: true });
       }
