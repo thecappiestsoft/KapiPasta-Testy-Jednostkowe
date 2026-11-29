@@ -709,6 +709,7 @@ P.jnew = function (t, a, nd) {
     case 'Scanner': { if (!(A(0) instanceof BObj && A(0).kind === 'InputStream') && !S(A(0))) break; const text = S(A(0)) ? A(0) : this.stdin.join('\n') + (this.stdin.length ? '\n' : ''); return new BObj('Scanner', { st: { text, pos: 0, echoed: 0 } }); }
     case 'Random': return new BObj('Random', { r: jrandom(a.length ? num(A(0)) : freshSeed()) });
     case 'StringBuilder': return new BObj('StringBuilder', { s: a.length && S(A(0)) ? A(0) : '' });
+    case 'string': if (!a.length) return ''; if (S(A(0))) return A(0); if (A(0) instanceof Arr) return A(0).a.map(x => String.fromCharCode(num(x))).join(''); break;
   }
   return NOPE;
 };
