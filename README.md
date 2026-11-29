@@ -7,7 +7,7 @@ Aplikacja do nauki **testów jednostkowych** z grywalizacją i kapibarą Kapi �
 | **Python** | `unittest` + `pytest` (prawdziwe, przez Pyodide) | PyCharm | ✅ 15 działów, 45 lekcji, 600 zadań |
 | **C#** | MSTest (emulacja na interpreterze KapiSharp, w przeglądarce) | Visual Studio | ✅ 15 działów, 45 lekcji, 600 zadań |
 | **Java** | JUnit 5 / Jupiter (emulacja na interpreterze KapiJava, w przeglądarce; zgodność sprawdzana prawdziwym javac + JVM) | IntelliJ IDEA | ✅ 15 działów, 45 lekcji, 600 zadań |
-| **C++** | do wyboru: Microsoft CppUnitTest albo GoogleTest | Visual Studio | 🚧 w przygotowaniu |
+| **C++** | do wyboru: Microsoft CppUnitTest albo GoogleTest (emulacja na interpreterze KapiC++, w przeglądarce; zgodność sprawdzana prawdziwym g++) | Visual Studio | ✅ 15 działów, 46 lekcji, 600 zadań (w obu wariantach) |
 
 Siostrzane aplikacje: **KapiPasta - Python**, **KapiPasta - C#**, **KapiPasta - Django**, **KapiPasta - React** (ta sama kapibara, ten sam system XP, odznak, ocen i panelu nauczyciela).
 
@@ -31,7 +31,7 @@ To statyczna strona: bez serwera, bez bazy i bez kroku budowania w przeglądarce
   - **napisz testy** – testy ucznia są sprawdzane **mutacyjnie**: muszą przejść na poprawnym kodzie i wykryć **każdą** podstawioną błędną wersję (mutanta), np. `>=` zamienione na `>`,
   - **napisz kod pod gotowe testy** – testy jako specyfikacja.
 - **Przykłady:** każdy z animowaną sceną z Kapi (tablica testów, AAA, oś wartości brzegowych) i przyciskiem ▶ Uruchom testy.
-- **Plac zabaw:** własny kod + własne testy (Python: `unittest` albo `pytest`; C#: MSTest), uruchamianie testów i programu (z danymi dla `input()` / `Console.ReadLine()`).
+- **Plac zabaw:** własny kod + własne testy (Python: `unittest` albo `pytest`; C#: MSTest; Java: JUnit 5; C++: CppUnitTest albo GoogleTest), uruchamianie testów i programu (z danymi dla `input()` / `Console.ReadLine()` / `Scanner` / `cin`).
 - **Postęp i nauczyciel:** zakodowany plik postępu (osobny dla każdego kursu), panel nauczyciela z PIN-em, tabelą klasy, oceną działów, eksportem CSV, weryfikacją rozwiązań i odblokowywaniem działów.
 
 ### Działy (wspólne dla wszystkich kursów)
@@ -94,6 +94,26 @@ Kurs Java (JUnit 5) – lekcje dopasowane do IntelliJ IDEA:
 | 14 | `@ParameterizedTest` + `@ValueSource`, `@CsvSource` (`name = "{0} -> {1}"`), `@MethodSource` i tabela przypadków |
 | 15 | `metoda_scenariusz_wynik` i `@DisplayName`, `@Disabled`, zielone i czerwone przebiegi, zadanie egzaminacyjne od A do Z |
 
+Kurs C++ – lekcje dopasowane do Visual Studio; framework (Microsoft CppUnitTest albo GoogleTest) uczeń wybiera w Ustawieniach, a teoria, przykłady i zadania pokazują kod wybranego frameworka (te same identyfikatory zadań i ten sam postęp):
+
+| # | lekcje (C++) |
+|---|---|
+| 1 | rozwiązanie z projektem testów (`#include "../Kapi/…h"`, `pch.h`), budowa testu (`TEST_CLASS`/`TEST_METHOD` albo `TEST(Grupa, Nazwa)`), Eksplorator testów i komunikaty, aplikacja konsolowa a testy |
+| 2 | Arrange–Act–Assert, `TEST_METHOD_INITIALIZE`/`CLEANUP` albo fixture `SetUp`/`TearDown` z `TEST_F`, jeden test – jedno zachowanie |
+| 3 | `AreEqual`/`EXPECT_EQ` (`string` a literał, komunikat), `IsTrue`/`EXPECT_TRUE`, tolerancja dla `double` (`EXPECT_NEAR`) |
+| 4 | NWD/NWW (Euklides), liczby pierwsze i doskonałe, sito Eratostenesa, silnia i Fibonacci (przepełnienie `int`) |
+| 5 | sortowanie bąbelkowe, przez wybieranie i szybkie, testy własności (`is_sorted`, permutacja), wyszukiwanie liniowe i binarne |
+| 6 | PESEL (`c - '0'`), siła hasła (`isdigit`/`isupper`), e-mail (`find`) |
+| 7 | klasy równoważności i wartości brzegowe (granica, tuż przed, tuż po), progi ocen, progi kwotowe w groszach |
+| 8 | `vector` – rozmiar, elementy i kolejność, wektor obiektów (`struct`), usuwanie, `map` (zliczanie), `set` (unikalne elementy) |
+| 9 | stan po konstruktorze (lista inicjalizacyjna), metody zmieniające stan, stan po wyjątku, kopia a referencja, blokada konta |
+| 10 | szyfr Cezara (`% 26`, ujemna reszta w C++), samogłoski (`tolower`, `npos`), `std::reverse` i palindromy |
+| 11 | `ExpectException`/`EXPECT_THROW` (`EXPECT_NO_THROW`, `EXPECT_ANY_THROW`), `what()` i stan po wyjątku, hierarchia `std::exception` (`stoi`, `vector::at`) |
+| 12 | lata przestępne, własna struktura `Data` z `operator==` (następny dzień, dni między datami), wiek z datą „dziś” jako parametrem |
+| 13 | własności losowania, ziarno `std::mt19937` i wstrzykiwanie generatora przez referencję, klasa abstrakcyjna + ręczny zastępnik (stub) |
+| 14 | CppUnitTest: tabela danych i pętla z komunikatem (`to_wstring`); GoogleTest: `TEST_P` + `INSTANTIATE_TEST_SUITE_P` + `Values`, krotki; projekt tabeli przypadków |
+| 15 | `Metoda_Scenariusz_Wynik` i komunikaty, `TEST_IGNORE()` / `DISABLED_`, zielone i czerwone przebiegi, zadanie egzaminacyjne od A do Z |
+
 ## Struktura projektu
 
 ```
@@ -109,6 +129,8 @@ js/
   engines/cs/*.js           ← KapiSharp (lexer, parser, runtime, builtins, check – z KapiPasta-CS) + mstest.js (emulacja MSTest)
   engines/java.js           ← silnik Javy w przeglądarce (ENG.java → CS.junit / CS.jscript)
   engines/java/*.js         ← KapiJava: jtrans.js (Java → drzewo KapiSharp), jruntime.js (biblioteka standardowa Javy), junit.js (emulacja JUnit 5)
+  engines/cpp.js            ← silnik C++ w przeglądarce (ENG.cpp → CS.cpptest / CS.cppscript)
+  engines/cpp/*.js          ← KapiC++: ctrans.js (preprocesor, struktura), cemit.js + cproject.js (C++ → KapiSharp), cruntime.js + cstd.js (semantyka i biblioteka C++), cpptest.js (CppUnitTest i GoogleTest, komunikaty MSVC)
   teacher.js                ← panel nauczyciela (osobna tabela dla każdego kursu)
   i18n.js                   ← teksty interfejsu PL/EN, klimaty (WORDS), odznaki (BADGES)
   scenes.js                 ← kapibara Kapi i animowane sceny przykładów
@@ -124,11 +146,15 @@ content/
   cs/01_konfiguracja.js … 15_dokumentacja.js
   java/00_helpers.js        ← pomocnicze funkcje kursu Java (JT – plik testów JUnit 5, PK – plik z pakietem, MAIN – klasa Main; importy dobierane automatycznie)
   java/01_konfiguracja.js … 15_dokumentacja.js
+  cpp/00_helpers.js         ← pomocnicze funkcje kursu C++ (UT – plik testów dla wybranego frameworka, HDR/CPPF/MAINC – pliki .h/.cpp/main.cpp, neutralne asercje @EQ/@THROW…, F2 – tekst zależny od frameworka)
+  cpp/01_konfiguracja.js … 15_dokumentacja.js
 tools/
   build.js                  ← sprawdza CAŁY kurs (PL i EN) prawdziwymi testami i zapisuje js/data/*.js
   pyserver.py               ← silnik Pythona dla build.js (protokół JSON-lines)
   cs.js                     ← ładuje KapiSharp + KapiMSTest w Node (te same pliki co w przeglądarce)
   java.js                   ← ładuje KapiJava + KapiJUnit w Node
+  cpp.js                    ← ładuje KapiC++ w Node
+  cppcheck.js, cppcheck/    ← porównanie z prawdziwym g++ (-std=c++14 -D_GLIBCXX_ASSERTIONS) i małe nagłówki zgodne z CppUnitTest / GoogleTest
   javacheck.js, junit-shim/ ← porównanie z prawdziwą Javą: javac + JVM w jednym procesie (KapiServer) i mały runner zgodny z JUnit 5 (KapiRunner)
   devserver.py              ← serwer deweloperski: pliki + /kt/<funkcja> (tryb ?kt=local bez Pyodide)
   bundle.js                 ← wersja jednoplikowa: dist/kapipasta-testy.html
@@ -194,11 +220,14 @@ Teksty: `T('polski', 'English')` albo krótko `'«polski|English»'`. Kod w `` c
 | `NSC(ns, kod, usings)` | (C#) kod klasy w `namespace ns { … }` |
 | `JT(pakiet, Klasa, [[nazwa, ciało, adnotacje, parametry], …], { init, cleanup, fields, extra, imports, pkg })` | (Java) plik testów JUnit 5 (`package`, importy, `@Test`, `@BeforeEach`…) |
 | `PK(pakiet, kod, { imports })` / `MAIN(pakiet, ciało)` | (Java) plik z pakietem i importami / klasa `Main` z `main` |
+| `UT(Klasa, [[nazwa, ciało, przed], …], { hdrs, fields, init, cleanup, extra, inc, std })` | (C++) plik testów: CppUnitTest (`TEST_CLASS`/`TEST_METHOD` w `namespace KapiTesty`) albo GoogleTest (`TEST`, a z polami/`init` – fixture i `TEST_F`); w ciele neutralne asercje `@EQ(a, b)`, `@EQM`, `@NEAR`, `@TRUE`, `@FALSE`, `@THROW(instr, typ)`, `@NOTHROW`, `@VEQ`, `@FAIL` |
+| `HDR(kod, { hdrs, inc })` / `CPPF(h, kod)` / `MAINC(ciało, { hdrs })` | (C++) nagłówek z `#pragma once` i dobranymi `#include` / plik .cpp / `main.cpp` aplikacji konsolowej |
+| `F2(ms, gt)`, `GTEST`, `A.EQ`… | (C++) wartość zależna od frameworka (kurs budowany jest dwa razy: `pl`/`en` i `pl_gtest`/`en_gtest`) |
 
 - **Nie zmieniaj kolejności opublikowanych zadań** – identyfikator zadania to `kurs:lekcja-indeks`, a postęp uczniów jest do niego przypięty. Nowe zadania dopisuj na końcu lekcji (pilnując 15/15/10 w dziale).
 - **Bez pytań o same kody błędów** – kody i komunikaty pojawiają się tylko w zadaniach „znajdź błąd” i w oknie wyników.
 
-### Nowy kurs (C++)
+### Nowy kurs
 
 1. Silnik języka w `js/engines/<kurs>.js`, rejestrowany jako `window.ENG.<kurs> = { state, onState, label, tests(files, fw), script(files, main, stdin) }` – wyniki w tym samym formacie co `python/kapitest.py`.
 2. Ten sam silnik dla `tools/build.js` (wpis w `ENGINES`).
@@ -224,6 +253,19 @@ Kod Javy też działa w przeglądarce bez serwera. **KapiJava** tłumaczy tokeny
 **Zgodność z prawdziwą Javą:** `node tools/build.js --only=java --javac` (wymaga JDK 17+) uruchamia każdy program, test, mutanta i poprawkę z kursu także prawdziwym `javac` + JVM i porównuje wyjścia, wyjątki, statusy testów i komunikaty. Cały kurs przechodzi bez różnic.
 
 **Ograniczenia:** brak klas anonimowych, rekordów, `switch` ze strzałkami, referencji do metod (`Integer::sum`), wielokrotnego `catch (A | B e)`, strumieni poza prostymi `filter`/`map`/`sum`; porównanie napisów przez `==` działa jak `equals` (kurs tego nie testuje).
+
+## Silnik C++ – KapiC++
+
+Kod C++ też działa w przeglądarce bez serwera i bez kompilatora. **KapiC++** przetwarza pliki jak projekt Visual Studio: preprocesor (`#include` plików projektu i nagłówków standardowych, `#pragma once`, `#define` stałych bez parametrów), potem tłumaczy klasy, funkcje i testy na drzewo składni KapiSharp i uruchamia je w trybie C++ (`cruntime.js`, `cstd.js`):
+
+- **Semantyka C++:** wartości (kopiowanie obiektów i kontenerów przy przypisaniu, przekazywaniu i zwracaniu, „ucinanie” do klasy bazowej), referencje `T&` i `const T&` (także pola-referencje i `T& x = y`), metody wirtualne i klasy abstrakcyjne, `const` (C3490/C3892), zmienne lokalne `static`, dzielenie całkowite i przepełnienie `int`, `char` jako liczba, niezainicjalizowane zmienne (C4700), dzielenie przez zero i indeks poza zakresem w Debug jako awaria programu (jak w Visual Studio).
+- **Biblioteka standardowa:** `iostream` (`cout`/`cin` z formatowaniem `double` jak w MSVC, `setprecision`, `fixed`), `string`, `vector`, `map`, `set`, `pair`, `tuple`, `<algorithm>`, `<numeric>`, `<cmath>`, `<cctype>`, `sstream`, wyjątki `std::` z `what()`, `std::mt19937` (ten sam ciąg co w każdym kompilatorze), `uniform_int_distribution`, `random_device`, `stoi`/`to_string`/`to_wstring`.
+- **Testy:** Microsoft CppUnitTest (`TEST_CLASS`, `TEST_METHOD`, `TEST_METHOD_INITIALIZE`/`CLEANUP`, `TEST_CLASS_INITIALIZE`/`CLEANUP`, `BEGIN_TEST_METHOD_ATTRIBUTE` z `TEST_IGNORE()`, `Assert::AreEqual`/`AreNotEqual` (z tolerancją i komunikatem), `IsTrue`/`IsFalse`, `ExpectException`, `Fail`, `Logger::WriteMessage`; wymóg `ToString` dla własnych typów – C2338) i GoogleTest (`TEST`, `TEST_F` z `SetUp`/`TearDown`, `TEST_P` + `INSTANTIATE_TEST_SUITE_P` + `Values`, `DISABLED_`, `GTEST_SKIP()`, `EXPECT_*`/`ASSERT_*` z `<<`, komunikaty „Expected equality of these values … Which is: …”, także bajty obiektu bez `operator<<`; przecinek w klamrach w argumencie makra to C4002).
+- **Błędy kompilacji** w formacie MSVC (`Plik.cpp(12,5): error C2065: 'x': undeclared identifier`), także brak `#include`/`using namespace std;`, LNK2019 dla funkcji bez definicji i C1083 dla brakującego nagłówka.
+
+**Zgodność z prawdziwym C++:** `node tools/build.js --only=cpp --gpp` (wymaga g++) kompiluje każdy program, test, mutanta i poprawkę z kursu prawdziwym g++ z nagłówkami zgodnymi z CppUnitTest/GoogleTest (`tools/cppcheck/`) i porównuje wyjścia, statusy testów i komunikaty. Cały kurs przechodzi bez różnic (poza świadomie różnymi przypadkami, gdzie g++ nie zgłasza błędu, który zgłasza MSVC, np. C4700).
+
+**Ograniczenia:** brak wskaźników (`*`, `&x`, `new`/`delete`), szablonów definiowanych przez ucznia, wielokrotnego dziedziczenia, `sizeof` i C++17 (np. structured bindings); `uniform_int_distribution` może dawać inne liczby niż w MSVC (kurs nie opiera się na konkretnych wylosowanych liczbach).
 
 ## Postęp ucznia i panel nauczyciela
 

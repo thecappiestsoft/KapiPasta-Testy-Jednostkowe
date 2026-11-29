@@ -169,9 +169,10 @@ class Interp {
     this.files = Object.assign(Object.create(null), opts.files || {});
     this.classes = new Map(); this.enums = new Map(); this.delegates = new Set(); this.statics = U.statics || [];
     this.host = opts.host || null;
-    this.line = 0; this.java = !!opts.java;
+    this.line = 0; this.java = !!opts.java; this.cpp = !!opts.cpp;
     CS.installBuiltins && CS.installBuiltins(this);
     if (this.java && this.jinstall) this.jinstall();
+    if (this.cpp && CS.cppInstall) CS.cppInstall(this);
     this.buildTypes();
   }
   err(code, msg, nd) { throw new CsError(code, msg, nd ? nd.line : this.line, nd ? nd.col : 0, (nd && nd.file) || this.file); }
@@ -552,7 +553,7 @@ class Interp {
             v = this.ev(d.init, fr, isVar ? null : t);
             if (isVar) {
               if (v === null) this.err('CS0815', 'Cannot assign <null> to an implicitly-typed variable', d);
-              if (v instanceof Fn) this.err('CS8917', 'The delegate type could not be inferred.', d);
+              if (v instanceof Fn && !this.cpp) this.err('CS8917', 'The delegate type could not be inferred.', d);
               t = this.typeDesc(v); v = this.cloneV(v);
             } else v = this.conv(v, t, false, d.init);
             if (v instanceof N && v.c && !s.isConst) v = new N(v.t, v.v, false, v.s);
@@ -627,7 +628,7 @@ class Interp {
           this.hoist(sec.body, fr, fr.sc);
           for (const st of sec.body) { const c = this.exec(st, fr); if (c === BRK) return; if (c) return c; }
           // Java: brak break -> wykonanie przechodzi do następnej sekcji (fall-through)
-          if (this.java) for (let q = target + 1; q < s.sections.length; q++) { this.hoist(s.sections[q].body, fr, fr.sc); for (const st of s.sections[q].body) { const c = this.exec(st, fr); if (c === BRK) return; if (c) return c; } }
+          if (this.java || this.cpp) for (let q = target + 1; q < s.sections.length; q++) { this.hoist(s.sections[q].body, fr, fr.sc); for (const st of s.sections[q].body) { const c = this.exec(st, fr); if (c === BRK) return; if (c) return c; } }
         } finally { fr.sc = prev; }
         return;
       }
@@ -642,7 +643,8 @@ class Interp {
         if (!s.e) { if (!fr.catching) this.err('CS0156', 'A throw statement with no arguments is not allowed outside of a catch clause', s); throw fr.catching; }
         const ex = this.ev(s.e, fr);
         if (ex === null) this.throwEx('NullReferenceException', 'Object reference not set to an instance of an object.', s);
-        if (!(ex instanceof Obj) || !this.isSub(ex.cls, this.nativeClass(this.java ? 'Throwable' : 'Exception'))) this.err('CS0155', 'The type caught or thrown must be derived from System.Exception', s.e);
+        if (this.cpp && !(ex instanceof Obj)) this.err('KAPI', 'KapiC++: throw an exception object, e.g. throw invalid_argument("…");', s.e);
+        if (!this.cpp && (!(ex instanceof Obj) || !this.isSub(ex.cls, this.nativeClass(this.java ? 'Throwable' : 'Exception')))) this.err('CS0155', 'The type caught or thrown must be derived from System.Exception', s.e);
         throw new CsThrow(ex, s.line);
       }
       case 'Try': {
@@ -1204,6 +1206,7 @@ class Interp {
       else if (m.body) {
         const c = this.execBlock(m.body.stmts, fr);
         if (c && c.k === 'ret') r = c.v;
+        else if (m.ret && m.ret.n !== 'void' && !m.isCtor && this.cpp) r = this.defaultOf(m.ret);
         else if (m.ret && m.ret.n !== 'void' && !m.isCtor) this.err('CS0161', `'${m.cls ? m.cls.name + '.' : ''}${m.name}(${ps.map(p => tname(p.type)).join(', ')})': not all code paths return a value`, m);
       }
       for (const [k, en] of sc.v) if (en.out && !en.out()) this.err('CS0177', `The out parameter '${k}' must be assigned to before control leaves the current method`, m);
@@ -1561,6 +1564,7 @@ class Interp {
   }
 }
 Interp.NOPE = { nope: true };
+Interp.BRK = BRK; Interp.CNT = CNT;
 function sig(m) { return m.name + '(' + (m.params || []).map(p => (p.mod === 'ref' || p.mod === 'out' ? 'ref ' : '') + tname(p.type)).join(',') + ')'; }
 function decDiv(x, sa, y, sb, c) {
   // exact-ish decimal division with up to 28 fractional digits

@@ -21,7 +21,7 @@
   const cache = new Map();
   function open(t) {
     if (!t || !t.x) return {};
-    const key = t.id + '|' + (t.lg || '') + '|' + t.x.length; if (cache.has(key)) return cache.get(key);
+    const key = t.id + '|' + (t.lg || '') + '|' + t.x; if (cache.has(key)) return cache.get(key);
     const b = unb64(t.x); const k = stream(t.lg ? t.id + '/' + t.lg : t.id, b.length); for (let i = 0; i < b.length; i++) b[i] ^= k[i];
     let o = {}; try { o = JSON.parse(dec(b)); } catch (e) { o = {}; }
     cache.set(key, o); return o;

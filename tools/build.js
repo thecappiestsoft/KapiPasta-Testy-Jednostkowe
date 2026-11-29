@@ -64,14 +64,35 @@ function javaEngine() {
     close() { if (real) real.close(); },
   };
 }
-const ENGINES = { py: pyEngine, cs: csEngine, java: javaEngine };
+// --gpp: każde uruchomienie C++ porównywane z prawdziwym g++ (tools/cppcheck.js, nakładki CppUnitTest / GoogleTest)
+const GPP = process.argv.includes('--gpp');
+function cppEngine(fw) {
+  const CS = require('./cpp.js');
+  const clean = r => { (r.tests || []).forEach(x => { x.ms = 0; }); return r; };
+  const GC = GPP ? require('./cppcheck.js') : null; const seen = new Set();
+  const cmp = (kind, files, main, stdin, kapi) => {
+    const key = JSON.stringify([kind, fw, files, main, stdin]); if (seen.has(key)) return; seen.add(key);
+    const r = GC.run(files, kind, fw, stdin);
+    const d = kind === 'tests' ? GC.diffTests(kapi, r, files) : GC.diffScript(Object.assign({}, kapi, { outNoEcho: CS.cppscript(files, main, stdin || '', { echo: false }).out }), r);
+    if (d.length) P('g++', `${kind}${main ? ' ' + main : ''} [${fw}] [${Object.keys(files).join(', ')}]:\n    ` + d.join('\n    ') + (process.argv.includes('--gpp-src') ? '\n' + Object.entries(files).map(([n, c]) => '--- ' + n + '\n' + c).join('\n') : ''));
+  };
+  return {
+    runs: 0,
+    async tests(files) { this.runs++; const r = clean(CS.cpptest(files, fw)); if (GC) cmp('tests', files, null, '', r); return r; },
+    async script(files, main, stdin) { this.runs++; const r = CS.cppscript(files, main, stdin || ''); if (GC) cmp('main', files, main, stdin || '', r); return r; },
+    close() { },
+  };
+}
+const ENGINES = { py: pyEngine, cs: csEngine, java: javaEngine, cpp: cppEngine };
+// kursy z kilkoma frameworkami: ta sama treść budowana osobno dla każdego (content/<kurs>/*.js widzi zmienną FW)
+const VARIANTS = { cpp: ['cppunit', 'gtest'] };
 const COURSES = ['cpp', 'cs', 'py', 'java'];
 
 /* ---------- treść ---------- */
 const T = (pl, en) => ({ __t: 1, pl, en: en === undefined ? pl : en });
-function load(cid) {
+function load(cid, fw) {
   const CHS = [];
-  const sandbox = { CH: ch => CHS.push(ch), T, c: (s, ...v) => String.raw(s, ...v).replace(/\\`/g, '`').replace(/\\\$\{/g, '${'), console };
+  const sandbox = { CH: ch => CHS.push(ch), T, FW: fw || null, c: (s, ...v) => String.raw(s, ...v).replace(/\\`/g, '`').replace(/\\\$\{/g, '${'), console };
   const files = [path.join(ROOT, 'content', '_common.js')].concat(fs.readdirSync(path.join(ROOT, 'content', cid)).filter(f => f.endsWith('.js')).sort().map(f => path.join(ROOT, 'content', cid, f)));
   const src = files.map(f => fs.readFileSync(f, 'utf8') + '\n').join('\n');
   vm.runInNewContext(src, sandbox, { filename: `content/${cid}/*.js` });
@@ -233,21 +254,26 @@ const pooled = data => {
   for (const cid of COURSES) {
     if (!fs.existsSync(path.join(ROOT, 'content', cid))) continue;
     if (onlyCourse && onlyCourse !== cid) continue;
-    curCourse = cid; lang = 'pl';
-    let base = load(cid);
+    out[cid] = {};
+    const ONLY_FW = (process.argv.find(a => a.startsWith('--fw=')) || '').slice(5);
+    for (const fw of (VARIANTS[cid] || [null]).filter(f => !ONLY_FW || !f || f === ONLY_FW)) {
+    curCourse = cid + (fw ? '/' + fw : ''); lang = 'pl';
+    let base = load(cid, fw);
     if (onlyCh) base = base.filter(c => onlyCh.split(',').includes(c.id) || onlyCh.split(',').includes(String(base.indexOf(c) + 1).padStart(2, '0')));
     const PER_LEVEL = [15, 15, 10];
-    for (const ch of base) { const c = [0, 0, 0]; ch.lessons.forEach(L => { L.ex = L.ex || []; L.tasks.forEach(t => c[t.l - 1]++); }); if (c.join() !== PER_LEVEL.join()) problems.push(`[${cid}] ${ch.id}: tasks per level ${c.join('/')} (expected ${PER_LEVEL.join('/')})`); }
-    const E = ENGINES[cid](); const res = {};
+    for (const ch of base) { const c = [0, 0, 0]; ch.lessons.forEach(L => { L.ex = L.ex || []; L.tasks.forEach(t => c[t.l - 1]++); }); if (c.join() !== PER_LEVEL.join()) problems.push(`[${curCourse}] ${ch.id}: tasks per level ${c.join('/')} (expected ${PER_LEVEL.join('/')})`); }
+    const E = ENGINES[cid](fw); const res = {};
     for (const lg of ['pl', 'en']) {
       lang = lg; const C = resolveLang(clone(base), lg);
       if (lg === 'en' && PL_ONLY) { res.en = C; break; }
       await verify(C, E); res[lg] = C;
     }
     E.close();
-    out[cid] = { pl: sealCourse(res.pl, 'pl', cid), en: sealCourse(res.en, 'en', cid) };
+    const sfx = fw && fw !== VARIANTS[cid][0] ? '_' + fw : '';
+    out[cid]['pl' + sfx] = sealCourse(res.pl, 'pl', cid); out[cid]['en' + sfx] = sealCourse(res.en, 'en', cid);
     const nL = base.reduce((a, c) => a + c.lessons.length, 0), nT = base.reduce((a, c) => a + c.lessons.reduce((b, L) => b + L.tasks.length, 0), 0);
-    stats.push(`${cid}: ${base.length} chapters, ${nL} lessons, ${nT} tasks (engine runs: ${E.runs})`);
+    stats.push(`${curCourse}: ${base.length} chapters, ${nL} lessons, ${nT} tasks (engine runs: ${E.runs})`);
+    }
   }
   console.log(stats.join('\n') + `\nchecked ${ntask} tasks incl. EN in ${Math.round((Date.now() - t0) / 1000)} s`);
   if (problems.length) { console.log(`\n${problems.length} problem(s):`); problems.forEach(p => console.log(' - ' + p)); process.exit(1); }

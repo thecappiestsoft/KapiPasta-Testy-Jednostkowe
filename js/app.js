@@ -37,7 +37,8 @@ window.tr = tr;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const W = () => WORDS[S.theme][S.lang] || WORDS[S.theme].pl;
 const COURSE_DATA = window.COURSES || {}; try { delete window.COURSES; } catch (e) { window.COURSES = undefined; }
-const courseOf = cid => { const D = COURSE_DATA[cid]; if (!D) return []; return (D[S.lang] && D[S.lang].length) ? D[S.lang] : (D.pl || []); };
+// C++: osobna wersja kursu dla GoogleTest (pl_gtest / en_gtest) – te same zadania (te same id), inne testy
+const courseOf = cid => { const D = COURSE_DATA[cid]; if (!D) return []; const v = cid === 'cpp' && S.cppfw === 'gtest' ? '_gtest' : ''; for (const k of [S.lang + v, 'pl' + v, S.lang, 'pl']) if (D[k] && D[k].length) return D[k]; return []; };
 const course = () => courseOf(S.course);
 const hasCourse = cid => courseOf(cid).length > 0;
 const sec = t => Seal.open(t);
@@ -278,7 +279,7 @@ function fileTabs(key, names, cur) { return `<div class="ftabs">${names.map(f =>
 
 /* ===== running: test results window (Eksplorator testów / Run) and the console ===== */
 const engine = () => window.ENG && ENG[S.course];
-const E = { tests: (f, fw) => engine().tests(f, fw), script: (f, m, s) => engine().script(f, m, s) };
+const E = { tests: (f, fw) => engine().tests(f, S.course === 'cpp' ? S.cppfw : fw), script: (f, m, s) => engine().script(f, m, s) };
 function engBadge() { const e = engine(); const st = e ? e.state : 'none'; return st === 'loading' ? `<span class="chip">⏳ ${tr('rtLoading')}</span>` : st === 'fail' ? `<span class="chip bad">⚠ ${tr('rtFail')}</span>` : st === 'busy' ? '<span class="chip">⏳</span>' : ''; }
 function wireEngine() { Object.values(window.ENG || {}).forEach(e => e.onState && e.onState(() => { document.querySelectorAll('.engst').forEach(x => { x.innerHTML = engBadge(); }); const sb = document.querySelector('.statusbar .rt'); if (sb && engine()) sb.innerHTML = engine().state === 'loading' ? '⏳ ' + tr('rtLoading') : '⚙ ' + engine().label; })); }
 function errHint(name) { if (!name) return ''; const h = tr('hint_' + name); return h !== 'hint_' + name ? `<div class="errhint"><i class="cpy"></i> ${h}</div>` : ''; }
@@ -309,17 +310,18 @@ function testWin(res, o = {}) {
 function errWhere(r) {
   if (!r.file || r.tb) return '';
   if (S.course === 'py') return `\n  File "${esc(r.file)}", line ${r.line}`;
-  if (S.course === 'java') return '';
+  if (S.course === 'java' || S.course === 'cpp') return '';
   if (/\(\d+,\d+\)/.test(r.err) || !r.line) return '';
   return `\n   at ${esc(r.file.replace(/\.\w+$/, ''))} in ${esc(projDir())}\\${esc(r.file)}:line ${r.line}`;
 }
 function consoleWin(r, o = {}) {
-  const cs = S.course === 'cs';
-  const cmd = S.course === 'py' ? `python ${o.main || 'main.py'}` : cs ? 'dotnet run' : S.course === 'java' ? `"C:\\Program Files\\Java\\jdk-21\\bin\\java.exe" -Dfile.encoding=UTF-8 -classpath out\\production\\${solName()} ${(o.main || 'Main.java').replace(/\.java$/, '')}` : o.main || 'program';
+  const cs = S.course === 'cs' || S.course === 'cpp';
+  const cmd = S.course === 'py' ? `python ${o.main || 'main.py'}` : S.course === 'cpp' ? `.\\x64\\Debug\\Kapi.exe` : cs ? 'dotnet run' : S.course === 'java' ? `"C:\\Program Files\\Java\\jdk-21\\bin\\java.exe" -Dfile.encoding=UTF-8 -classpath out\\production\\${solName()} ${(o.main || 'Main.java').replace(/\.java$/, '')}` : o.main || 'program';
   let h = `<span class="cmd">${esc(promptStr())}${esc(cmd)}</span>\n${esc(r.out || '')}`;
   if (r.err) h += `<span class="err">${esc(r.tb || r.err)}${errWhere(r)}</span>\n`;
-  const code = r.err ? (cs ? (r.phase === 'compile' ? 1 : -532462766) : 1) : 0;
-  h += cs ? (r.phase === 'compile' ? `\n<span class="fin">${S.lang === 'pl' ? 'Kompilacja nie powiodła się. Napraw błędy i uruchom ponownie.' : 'The build failed. Fix the build errors and run again.'}</span>` : `\n<span class="fin">${esc(projDir())}\\bin\\Debug\\net8.0\\${solName()}.exe (process 4242) exited with code ${code}.</span>`) : `\n<span class="fin">Process finished with exit code ${code}</span>`;
+  const code = S.course === 'cpp' ? (r.exitCode !== undefined ? r.exitCode : r.err ? 3 : 0) : r.err ? (cs ? (r.phase === 'compile' ? 1 : -532462766) : 1) : 0;
+  const exe = S.course === 'cpp' ? `${esc(projDir())}\\x64\\Debug\\Kapi.exe` : `${esc(projDir())}\\bin\\Debug\\net8.0\\${solName()}.exe`;
+  h += cs ? (r.phase === 'compile' ? `\n<span class="fin">${S.lang === 'pl' ? 'Kompilacja nie powiodła się. Napraw błędy i uruchom ponownie.' : 'The build failed. Fix the build errors and run again.'}</span>` : `\n<span class="fin">${exe} (process 4242) exited with code ${code}.</span>`) : `\n<span class="fin">Process finished with exit code ${code}</span>`;
   return `<div class="run"><div class="run-h"><span class="ri">▶</span> ${tr('runTitle')}: <b>${esc((o.main || 'main').replace(/\.\w+$/, ''))}</b><span class="sp"></span><span class="engst">${engBadge()}</span></div><pre class="run-out">${h}</pre>${r.err ? errHint(r.etype) : ''}</div>`;
 }
 const projDir = () => (ideOf() === 'vs' ? 'C:\\Users\\Kapi\\source\\repos\\' + solName() : ideOf() === 'intellij' ? 'C:\\Users\\Kapi\\IdeaProjects\\' + solName() : 'C:\\Users\\Kapi\\PycharmProjects\\' + solName());
@@ -560,7 +562,7 @@ function feedback(t, A) {
   return `<div class="fb good"><div class="big">🎉 ${A.praise || ''} ${A.xp ? `<span class="xpfly">+${A.xp} XP</span>` : ''}</div>${sec(t).why ? `<div><b>${tr('why')}</b> ${sec(t).why}</div>` : ''}${t.t === 'bug' && sec(t).fix ? `<div style="margin-top:6px"><b>${tr('fixIs')}</b> <code>${esc(sec(t).fix.trim())}</code></div>` : ''}
 <div class="row-btns"><button class="btn pri" data-act="nexttask">${V.ti === stageTasks(course()[V.ci].lessons[V.li]).length - 1 ? tr('finish') : tr('next')}</button></div></div>`;
 }
-function keysBar(lang) { const k = lang === 'py' ? ['⇥', ':', '(', ')', '[', ']', '=', '"', "'", '.', ',', '_', '#', '@', 'self.', 'assert'] : lang === 'java' ? ['⇥', '{', '}', '(', ')', ';', '[', ']', '=', '"', '.', ',', '<', '>', '->', '@Test', 'assert'] : ['⇥', '{', '}', '(', ')', ';', '[', ']', '=', '"', '.', ',', '<', '>', '::', 'Assert']; return `<div class="keys">${k.map(x => `<button data-key="${esc(x)}">${esc(x)}</button>`).join('')}</div>`; }
+function keysBar(lang) { const k = lang === 'cpp' ? ['⇥', '{', '}', '(', ')', ';', '[', ']', '=', '"', '.', ',', '<', '>', '::', '<<', '&', S.cppfw === 'gtest' ? 'EXPECT_EQ' : 'Assert::'] : lang === 'py' ? ['⇥', ':', '(', ')', '[', ']', '=', '"', "'", '.', ',', '_', '#', '@', 'self.', 'assert'] : lang === 'java' ? ['⇥', '{', '}', '(', ')', ';', '[', ']', '=', '"', '.', ',', '<', '>', '->', '@Test', 'assert'] : ['⇥', '{', '}', '(', ')', ';', '[', ']', '=', '"', '.', ',', '<', '>', '::', 'Assert']; return `<div class="keys">${k.map(x => `<button data-key="${esc(x)}">${esc(x)}</button>`).join('')}</div>`; }
 function doneView(L) {
   const ts = stageTasks(L); const st = starsFor(ts, S.done), first = st.first, perfect = st.perfect;
   const secs = ts.reduce((a, t) => a + taskSec(t.id), 0);
@@ -591,11 +593,16 @@ const SB_DEF = () => ({
       : 'package kapi;\n\npublic class Kapi {\n    // Kapi eats 3 oranges a day\n    public static int ilePomaranczy(int dni) {\n        return dni * 3;\n    }\n}\n',
     'Main.java': S.lang === 'pl' ? 'package kapi;\n\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.print("Ile dni? ");\n        int dni = sc.nextInt();\n        System.out.println("Pomarańcze: " + Kapi.ilePomaranczy(dni));\n    }\n}\n' : 'package kapi;\n\nimport java.util.Scanner;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        System.out.print("How many days? ");\n        int dni = sc.nextInt();\n        System.out.println("Oranges: " + Kapi.ilePomaranczy(dni));\n    }\n}\n',
     'KapiTest.java': 'package kapi;\n\nimport org.junit.jupiter.api.Test;\n\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass KapiTest {\n\n    @Test\n    void ilePomaranczy_dwaDni_zwraca6() {\n        // Arrange\n        int dni = 2;\n        // Act\n        int wynik = Kapi.ilePomaranczy(dni);\n        // Assert\n        assertEquals(6, wynik);\n    }\n\n    @Test\n    void ilePomaranczy_zeroDni_zwraca0() {\n        assertEquals(0, Kapi.ilePomaranczy(0));\n    }\n}\n' },
+  cpp: { 'Kapi.h': S.lang === 'pl' ? '#pragma once\n\n// Kapi zjada 3 pomarańcze dziennie\ninline int ilePomaranczy(int dni)\n{\n    return dni * 3;\n}\n' : '#pragma once\n\n// Kapi eats 3 oranges a day\ninline int ilePomaranczy(int dni)\n{\n    return dni * 3;\n}\n',
+    'main.cpp': S.lang === 'pl' ? '#include <iostream>\n#include "Kapi.h"\n\nusing namespace std;\n\nint main()\n{\n    int dni;\n    cout << "Ile dni? ";\n    cin >> dni;\n    cout << "Pomarańcze: " << ilePomaranczy(dni) << endl;\n    return 0;\n}\n' : '#include <iostream>\n#include "Kapi.h"\n\nusing namespace std;\n\nint main()\n{\n    int dni;\n    cout << "How many days? ";\n    cin >> dni;\n    cout << "Oranges: " << ilePomaranczy(dni) << endl;\n    return 0;\n}\n',
+    'KapiTest.cpp': S.cppfw === 'gtest'
+      ? '#include "pch.h"\n#include "Kapi.h"\n\nTEST(KapiTest, IlePomaranczy_DwaDni_Zwraca6)\n{\n    // Arrange\n    int dni = 2;\n    // Act\n    int wynik = ilePomaranczy(dni);\n    // Assert\n    EXPECT_EQ(6, wynik);\n}\n\nTEST(KapiTest, IlePomaranczy_ZeroDni_Zwraca0)\n{\n    EXPECT_EQ(0, ilePomaranczy(0));\n}\n'
+      : '#include "pch.h"\n#include "CppUnitTest.h"\n#include "Kapi.h"\n\nusing namespace Microsoft::VisualStudio::CppUnitTestFramework;\n\nnamespace KapiTesty\n{\n    TEST_CLASS(KapiTest)\n    {\n    public:\n        TEST_METHOD(IlePomaranczy_DwaDni_Zwraca6)\n        {\n            // Arrange\n            int dni = 2;\n            // Act\n            int wynik = ilePomaranczy(dni);\n            // Assert\n            Assert::AreEqual(6, wynik);\n        }\n\n        TEST_METHOD(IlePomaranczy_ZeroDni_Zwraca0)\n        {\n            Assert::AreEqual(0, ilePomaranczy(0));\n        }\n    };\n}\n' },
 }[S.course] || { 'main.txt': '' });
 function sbFiles() { if (!SB.files) SB.files = SB_DEF(); return SB.files; }
 function sandboxView() {
   const f = sbFiles(); const names = fileOrder(f); const cur = SB.ftab && f[SB.ftab] !== undefined ? SB.ftab : names[0]; SB.ftab = cur;
-  const prog = f['Program.cs'] !== undefined ? 'Program.cs' : f['Main.java'] !== undefined ? 'Main.java' : names.find(n => !isTestName(n));
+  const prog = f['Program.cs'] !== undefined ? 'Program.cs' : f['Main.java'] !== undefined ? 'Main.java' : f['main.cpp'] !== undefined ? 'main.cpp' : names.find(n => !isTestName(n));
   if (!engine()) return `<div class="doc"><div class="crumb">// ${tr('sandbox')}</div><div class="readme soonbox">${capy({ size: 100, mood: 'think' })}<p>🚧 ${tr('soonTitle', { c: CINFO[S.course].name })}</p></div></div>`;
   return `<div class="doc"><div class="crumb">// ${tr('sandbox')}</div><h1>🏖️ ${tr('sbTitle')}</h1><p class="muted">${tr('sbDesc')}</p>
 <div class="code">${fileTabs('sb', names, cur)}<div class="code-head">${fileIco(cur)} <span>${esc(cur)}</span><span class="sp"></span>${S.course === 'py' ? `<select class="inp sm" id="sbfw" style="width:auto"><option value="unittest" ${SB.fw === 'unittest' ? 'selected' : ''}>unittest</option><option value="pytest" ${SB.fw === 'pytest' ? 'selected' : ''}>pytest</option></select>` : ''}<button class="btn sm ghost" data-act="sbreset">${tr('reset')}</button></div>${editorHtml('ed', f[cur], 12, langOf(cur))}</div>
