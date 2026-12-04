@@ -13,7 +13,7 @@ function check(it) {
   const NSN = new Set(['System', 'Collections', 'Generic', 'Linq', 'IO', 'Text', 'Windows', 'Controls', 'Media', 'Threading', 'Tasks', 'Input', 'Shapes', 'Diagnostics']);
   const isType = n => it.classes.has(n) || it.enums.has(n) || it.delegates.has(n) || it.knownType(n) || CS.PRIMS.has(n) || CS.ALIAS[n];
   const skipNames = !it.cpp && (it.statics.length > 0 || !!(it.host && it.host.lenient));
-  const CPPG = new Set(['cout', 'cin', 'cerr', 'endl', 'fixed', 'scientific', 'defaultfloat', 'boolalpha', 'noboolalpha', 'left', 'right', 'flush', 'npos', 'string']);
+  const CPPG = new Set(['cout', 'cin', 'cerr', 'endl', 'ws', 'fixed', 'scientific', 'defaultfloat', 'boolalpha', 'noboolalpha', 'left', 'right', 'flush', 'npos', 'string']);
   function cppName(n) {
     const Gc = it.classes.get('__G'); if (Gc && classHas(Gc, n)) return true;
     if (CPPG.has(n) || (CS.CPPFN && CS.CPPFN[n])) return true;

@@ -7,6 +7,9 @@
 const CS = G.CS;
 const { N, Obj, Arr, Coll, EnumVal, KVP, Fn, MRef, TypeObj, TypeVal, Ref, CsThrow, Interp, mk, I, num, BObj, EXC } = CS;
 const P = Interp.prototype;
+// Metody nadpisywane przez ten plik działają tylko w trybie it.java – inne języki (C#, C++) w tej samej stronie
+// muszą dostać oryginał. Bez tego np. string.Substring w C# przestawał działać po załadowaniu silnika.
+const __ORIG_JAVA = {}; Object.getOwnPropertyNames(P).forEach(k => { __ORIG_JAVA[k] = P[k]; });
 const NOPE = Interp.NOPE;
 const S = v => typeof v === 'string';
 
@@ -862,4 +865,6 @@ wrap('eq2', function (orig, a, b) { return this.jeq(a, b); });
 wrap('typeOf', function (orig, v) { if (v === null) return 'null'; return orig.call(this, v); });
 wrap('installEnumsJava', function () { });
 P.jinstall = function () { this.enums.set('DayOfWeek', JDOW); this.enums.set('ChronoUnit', JCHRONO); };
+// tryb KapiJava: nadpisane metody wspólnego interpretera wywołują oryginał, gdy interpreter nie jest w trybie KapiJava
+Object.getOwnPropertyNames(P).forEach(k => { const o = __ORIG_JAVA[k], impl = P[k]; if (typeof o === 'function' && typeof impl === 'function' && impl !== o && !impl.__guarded) { const g = function () { return this.java ? impl.apply(this, arguments) : o.apply(this, arguments); }; g.__guarded = true; P[k] = g; } });
 })(typeof window !== 'undefined' ? window : globalThis);

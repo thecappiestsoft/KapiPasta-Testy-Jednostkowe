@@ -8,6 +8,9 @@
 const CS = G.CS;
 const { N, Obj, Arr, Coll, EnumVal, KVP, Fn, MRef, Multi, TypeObj, TypeVal, Ref, Tup, CsThrow, CsError, Interp, mk, num, tname } = CS;
 const P = Interp.prototype;
+// Metody nadpisywane przez ten plik działają tylko w trybie it.cpp – inne języki (C#, Java) w tej samej stronie
+// muszą dostać oryginał. Bez tego np. string.Substring w C# przestawał działać po załadowaniu silnika.
+const __ORIG_CPP = {}; Object.getOwnPropertyNames(P).forEach(k => { __ORIG_CPP[k] = P[k]; });
 const NOPE = Interp.NOPE;
 const S = v => typeof v === 'string';
 const INTS = CS.INTS;
@@ -488,7 +491,7 @@ P.ev = function (e, fr, expect) {
     case 'Bin': {
       if (e.op === '&&') { if (!this.truthy(this.ev(e.l, fr), e.l)) return false; return this.truthy(this.ev(e.r, fr), e.r); }
       if (e.op === '||') { if (this.truthy(this.ev(e.l, fr), e.l)) return true; return this.truthy(this.ev(e.r, fr), e.r); }
-      if (e.op === '>>') { const a = this.ev(e.l, fr); if (a instanceof CStream) { this.cread(a, e.r, fr); return a; } return this.cbinop('>>', a, this.ev(e.r, fr), e); }
+      if (e.op === '>>') { const a = this.ev(e.l, fr); if (a instanceof CStream && e.r && e.r.n === 'ws' && !fr.sc.find('ws')) { this.cskipws(a); return a; } if (a instanceof CStream) { this.cread(a, e.r, fr); return a; } return this.cbinop('>>', a, this.ev(e.r, fr), e); }
       const a = this.ev(e.l, fr), b = this.ev(e.r, fr);
       if (e.op === '+' && S(a) && e.l.k === 'Lit' && b instanceof N && b.t !== 'char') { const k = Number(cnum(b)); return k <= a.length ? a.slice(k) : ''; }
       if (e.op === '+' && S(a) && S(b) && e.l.k === 'Lit' && e.r.k === 'Lit') this.err('C2110', "'+': cannot add two pointers", e);
@@ -1049,6 +1052,11 @@ P.cread = function (s, target, fr) {
   if (NUMT.has(n)) { const m = /^[+-]?\d+/.exec(text.slice(p)); if (!m) { s.fail = true; r.set(mk(n, 0)); done(p); return; } let v = BigInt(m[0]); r.set(mk(n, n === 'long' || n === 'ulong' ? v : Number(v))); done(p + m[0].length); if (p + m[0].length >= text.length) s.eof = true; return; }
   this.err('C2679', `binary '>>': no operator found which takes a right-hand operand of type '${this.ctypeOf(cur)}' (or there is no acceptable conversion)`, target);
 };
+P.cskipws = function (s) { // std::ws
+  const st = this.csrc(s); const text = s.kind === 'cin' ? st.s : st.buf; let p = s.kind === 'cin' ? st.p : s.pos;
+  for (;;) { this.cinNeed(s, p); if (p < text.length && /\s/.test(text[p])) p++; else break; }
+  if (s.kind === 'cin') st.p = p; else s.pos = p; return s;
+};
 P.cgetline = function (s, r, delim) {
   const st = this.csrc(s); const text = s.kind === 'cin' ? st.s : st.buf; let p = s.kind === 'cin' ? st.p : s.pos;
   if (s.fail) { return s; }
@@ -1082,7 +1090,7 @@ P.cglobal = function (n) {
     case 'cout': return g.cout || (g.cout = new CStream('cout'));
     case 'cerr': return g.cerr || (g.cerr = new CStream('cerr'));
     case 'cin': return g.cin || (g.cin = new CStream('cin'));
-    case 'endl': case 'fixed': case 'scientific': case 'defaultfloat': case 'boolalpha': case 'noboolalpha': case 'left': case 'right': case 'flush': return new Manip(n);
+    case 'endl': case 'ws': case 'fixed': case 'scientific': case 'defaultfloat': case 'boolalpha': case 'noboolalpha': case 'left': case 'right': case 'flush': return new Manip(n);
     case 'npos': return npos();
     case 'string': return undefined;
   }
@@ -1116,4 +1124,6 @@ P.getStaticMember = function (tn, n, e, fr, soft) {
 CS.cppEnumScoped = (it) => { for (const [, E] of it.enums) if (E.decl && E.decl.cppScoped) E.cppScoped = true; };
 
 CS.cppInstall = function (it) { it.cin = { s: (it.opts.stdin || '').replace(/\r/g, ''), p: 0, shown: 0 }; };
+// tryb KapiC++: nadpisane metody wspólnego interpretera wywołują oryginał, gdy interpreter nie jest w trybie KapiC++
+Object.getOwnPropertyNames(P).forEach(k => { const o = __ORIG_CPP[k], impl = P[k]; if (typeof o === 'function' && typeof impl === 'function' && impl !== o && !impl.__guarded) { const g = function () { return this.cpp ? impl.apply(this, arguments) : o.apply(this, arguments); }; g.__guarded = true; P[k] = g; } });
 })(typeof window !== 'undefined' ? window : globalThis);

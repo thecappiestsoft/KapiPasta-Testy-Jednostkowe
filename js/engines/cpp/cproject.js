@@ -408,7 +408,7 @@ function visibility(P, ctx, fw) {
         const need = NEED[n];
         if (need && !sysH.has(need) && !sysVia(sysH, need)) { if (q) throw cerr('C2039', `'${n}': is not a member of 'std'`, t, F.file); throw cerr(isT(T[k + 1], '(') ? 'C3861' : 'C2065', isT(T[k + 1], '(') ? `'${n}': identifier not found` : `'${n}': undeclared identifier`, t, F.file); }
         const std = q || usingStd || usingAt.some(u => u.name === 'std' && u.pos <= k) || usingDeclOf(F, n, k);
-        if (!std && (STDT[n] || ['cout', 'cin', 'cerr', 'endl', 'to_string', 'to_wstring', 'stoi', 'stod', 'max', 'min', 'swap', 'getline', 'setprecision', 'fixed', 'setw', 'boolalpha'].includes(n)) && !isDeclName(F, k)) {
+        if (!std && (STDT[n] || ['cout', 'cin', 'cerr', 'endl', 'ws', 'to_string', 'to_wstring', 'stoi', 'stod', 'max', 'min', 'swap', 'getline', 'setprecision', 'fixed', 'setw', 'boolalpha'].includes(n)) && !isDeclName(F, k)) {
           if (n === 'getline' && isId(T[k + 2], 'std')) continue;
           throw cerr(isT(T[k + 1], '(') && !STDT[n] ? 'C3861' : 'C2065', isT(T[k + 1], '(') && !STDT[n] ? `'${n}': identifier not found` : `'${n}': undeclared identifier`, t, F.file);
         }

@@ -28,7 +28,7 @@ const STDT = Object.assign(Object.create(null), {
 const PRIM = new Set(['int', 'double', 'float', 'char', 'bool', 'void', 'long', 'short', 'uint', 'ulong', 'byte', 'sbyte', 'ushort']);
 // obiekty i funkcje std (do sprawdzania using namespace std / #include)
 const STDF = Object.assign(Object.create(null), {
-  cout: 'iostream', cin: 'iostream', cerr: 'iostream', endl: 'iostream', getline: 'string', to_string: 'string', to_wstring: 'string', stoi: 'string', stod: 'string', stol: 'string', stoll: 'string', stof: 'string',
+  cout: 'iostream', cin: 'iostream', cerr: 'iostream', endl: 'iostream', ws: 'iostream', getline: 'string', to_string: 'string', to_wstring: 'string', stoi: 'string', stod: 'string', stol: 'string', stoll: 'string', stof: 'string',
   sort: 'algorithm', reverse: 'algorithm', find: 'algorithm', find_if: 'algorithm', count: 'algorithm', count_if: 'algorithm', max_element: 'algorithm', min_element: 'algorithm', all_of: 'algorithm', any_of: 'algorithm', none_of: 'algorithm',
   remove_if: 'algorithm', unique: 'algorithm', transform: 'algorithm', for_each: 'algorithm', fill: 'algorithm', binary_search: 'algorithm', lower_bound: 'algorithm', upper_bound: 'algorithm', stable_sort: 'algorithm', is_sorted: 'algorithm', remove: 'algorithm', copy: 'algorithm', equal: 'algorithm',
   accumulate: 'numeric', iota: 'numeric', setprecision: 'iomanip', setw: 'iomanip', setfill: 'iomanip', fixed: 'iostream', scientific: 'iostream', boolalpha: 'iostream', noboolalpha: 'iostream', left: 'iostream', right: 'iostream',
