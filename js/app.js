@@ -497,7 +497,7 @@ function frame(inner) {
   const tree = ob ? `<aside class="project ${V.drawer ? 'show' : ''}" id="proj">${treeHtml()}</aside>` : '';
   const kapi = ob ? `<aside class="kapi-panel"><div class="pane-title"><span><i class="cpy"></i> Kapi Assistant</span></div><div class="kp-body" id="kp">${kapiInner()}</div></aside>` : '';
   const main = `<div class="main-col">${ob ? tabsHtml() : ''}<div class="editor-scroll">${inner}</div></div>`;
-  const ws = `<div class="workspace">${main}${ob ? `<div class="vs-right">${tree}${kapi}</div>` : ''}</div>`;
+  const ws = `<div class="workspace">${tree}${main}${kapi}</div>`;
   return `<div id="ide">${titlebar}${vsTool}${ws}${statusHtml()}<footer><a href="https://cappysoft.pl" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">${tr('footer')}</a></footer></div>`;
 }
 function fwLabel() { const f = CINFO[S.course].fw; return typeof f === 'string' ? f : f[S.cppfw] || Object.values(f)[0]; }
